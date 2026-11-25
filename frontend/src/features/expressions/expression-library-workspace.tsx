@@ -92,6 +92,7 @@ import {
   type ExpressionGroup,
   type ExpressionProgressStatus,
   type ExpressionStudyState,
+  resolveExpressionGroupIdByName,
 } from "@/lib/memory"
 import { cn } from "@/lib/utils"
 
@@ -199,24 +200,36 @@ export function ExpressionLibraryWorkspace() {
 
   const joinRecommendation = useCallback(
     (recommendation: ExpressionRecommendation) => {
+      // 同名分组已存在时复用它，否则 addGroupItems 会因重名拒绝写入而界面仍提示成功。
       addGroupItems(
-        getRecommendedGroupId(recommendation.id),
+        resolveExpressionGroupIdByName(
+          expressionStudy,
+          recommendation.name,
+          getRecommendedGroupId(recommendation.id),
+        ),
         recommendation.name,
         recommendation.identities,
       )
       toast.success(`已把「${recommendation.name}」加入分组`)
     },
-    [addGroupItems],
+    [addGroupItems, expressionStudy],
   )
 
   const startRecommendation = useCallback(
     (recommendation: ExpressionRecommendation) => {
       startStudy(
-        { kind: "group", groupId: getRecommendedGroupId(recommendation.id) },
+        {
+          kind: "group",
+          groupId: resolveExpressionGroupIdByName(
+            expressionStudy,
+            recommendation.name,
+            getRecommendedGroupId(recommendation.id),
+          ),
+        },
         "flashcard",
       )
     },
-    [startStudy],
+    [expressionStudy, startStudy],
   )
 
   useEffect(() => {

@@ -20,7 +20,11 @@ import {
   expressionRecommendationDimensions,
   getRecommendedGroupId,
 } from "@/lib/expression-recommendations"
-import type { ExpressionProgressStatus, ExpressionStudyState } from "@/lib/memory"
+import {
+  type ExpressionProgressStatus,
+  type ExpressionStudyState,
+  resolveExpressionGroupIdByName,
+} from "@/lib/memory"
 
 export function ExpressionRecommendationDialog({
   open,
@@ -90,7 +94,11 @@ export function ExpressionRecommendationDialog({
           ) : (
             <ul className="flex flex-col gap-2">
               {visible.map((recommendation) => {
-                const groupId = getRecommendedGroupId(recommendation.id)
+                const groupId = resolveExpressionGroupIdByName(
+                  study,
+                  recommendation.name,
+                  getRecommendedGroupId(recommendation.id),
+                )
                 const group = study.groups[groupId]
                 const joined = Boolean(group && !group.deletedAt)
                 const disabled = recommendation.count === 0

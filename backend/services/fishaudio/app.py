@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import math
 import re
 import time
 from contextlib import asynccontextmanager
@@ -102,8 +103,12 @@ def _parse_speed(payload: dict[str, object]) -> float:
     raw = payload.get("speed", DEFAULT_SPEECH_SPEED)
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
         raise _error(400, "invalid_speed", "speed 必须是数字。")
-    speed = float(raw)
-    if speed < MIN_SPEECH_SPEED or speed > MAX_SPEECH_SPEED:
+    try:
+        speed = float(raw)
+    except (OverflowError, ValueError):
+        # json.loads 接受任意精度整数；float(10**400) 会抛 OverflowError，不能冒泡成 500。
+        raise _error(400, "invalid_speed", "speed 必须是有限数字。") from None
+    if not math.isfinite(speed) or speed < MIN_SPEECH_SPEED or speed > MAX_SPEECH_SPEED:
         raise _error(
             400,
             "invalid_speed",

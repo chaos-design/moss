@@ -104,33 +104,38 @@ export function getDefaultAiModelService(): AiModelService | null {
 }
 
 export function getAiProviderConfig(): AiProviderConfig | null {
+  // 嵌入模型与推理服务是正交配置：AI_MODEL_SERVICES 分支也必须带上，否则向量记忆静默失效。
+  const embeddingModel = normalizeEnvironmentValue(process.env.AI_EMBEDDING_MODEL)
+  const withEmbeddingModel = (config: AiProviderConfig): AiProviderConfig => ({
+    ...config,
+    ...(embeddingModel ? { embeddingModel } : {}),
+  })
+
   const service = getDefaultAiModelService()
   if (service) {
-    return {
+    return withEmbeddingModel({
       apiKey: service.apiKey,
       baseUrl: service.baseUrl,
       model: service.model,
       apiType: service.apiType ?? parseAiProviderApiType(undefined, service.baseUrl),
-    }
+    })
   }
   const apiKey = normalizeEnvironmentValue(process.env.AI_API_KEY)
   const baseUrl = normalizeEnvironmentValue(process.env.AI_BASE_URL)
   const model =
     normalizeEnvironmentValue(process.env.AI_MODEL_NAME) ??
     normalizeEnvironmentValue(process.env.AI_MODEL)
-  const embeddingModel = normalizeEnvironmentValue(process.env.AI_EMBEDDING_MODEL)
 
   if (!apiKey || !baseUrl || !model) {
     return null
   }
 
-  return {
+  return withEmbeddingModel({
     apiKey,
     baseUrl,
     model,
     apiType: parseAiProviderApiType(process.env.AI_API_TYPE, baseUrl),
-    ...(embeddingModel ? { embeddingModel } : {}),
-  }
+  })
 }
 
 /**

@@ -145,9 +145,9 @@ describe("/api/conversations", () => {
     )
   })
 
-  it("falls back to the cookie session when Supabase Auth is unreachable", async () => {
-    // 本机 / 受限网络里 Node 的 fetch 连不上 Supabase Auth：getUser 报网络错误，
-    // 会话 cookie 有效时应按已登录处理（与 workspace 守卫的降级语义一致）。
+  it("does not trust the unverified cookie session when Supabase Auth is unreachable", async () => {
+    // getSession() 在服务端不验签，cookie 里的 user 对象客户端可控。API 授权必须失败关闭；
+    // 仅导航 UX（hasUsableSession）可以读该 cookie 决定是否重定向。
     const client = createSupabase("user-1")
     client.auth.getUser = vi.fn().mockRejectedValue({
       name: "AuthRetryableFetchError",
@@ -166,10 +166,9 @@ describe("/api/conversations", () => {
       }),
     )
 
-    expect(response.status).toBe(200)
-    expect(mocks.upsertConversationSession).toHaveBeenCalledWith(
-      expect.objectContaining({ session, userId: "user-1" }),
-    )
+    expect(response.status).toBe(401)
+    expect(client.auth.getSession).not.toHaveBeenCalled()
+    expect(mocks.upsertConversationSession).not.toHaveBeenCalled()
   })
 
   it("rejects malformed sessions before authentication", async () => {

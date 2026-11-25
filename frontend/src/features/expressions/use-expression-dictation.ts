@@ -50,11 +50,18 @@ export function useExpressionDictation() {
   const reset = useCallback(() => {
     controllerRef.current?.abort()
     controllerRef.current = null
+    // 切换练习模式不会卸载本组件，cleanup effect 不会触发；必须在此显式释放麦克风轨道，
+    // 否则录音中切走会让 MediaStream 一直保持采集状态。
+    if (recorderRef.current?.state === "recording") {
+      recorderRef.current.stop()
+    }
+    stopSpeech()
+    release()
     setPhase("idle")
     setTranscript("")
     setVerdict(null)
     setError("")
-  }, [])
+  }, [release, stopSpeech])
 
   const play = useCallback(
     async (text: string) => {
@@ -62,11 +69,11 @@ export function useExpressionDictation() {
       setPhase("playing")
       try {
         await speak(text, { speed: 0.9 })
-        setPhase("idle")
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "语音播放失败")
-        setPhase("idle")
       }
+      // 播放期间用户仍可能开始录音；只在仍处于 playing 时复位，避免覆盖 recording 状态。
+      setPhase((current) => (current === "playing" ? "idle" : current))
     },
     [speak],
   )

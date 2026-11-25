@@ -127,6 +127,20 @@ describe("SpeechServiceCard", () => {
     expect(screen.getAllByText(/（本机接口）/)).toHaveLength(2)
   })
 
+  it("clears the adapter access token when a preset switches to a third-party endpoint", () => {
+    render(<SpeechServiceCard />)
+    selectApiTransportForBothServices()
+
+    fireEvent.change(screen.getByLabelText("语音识别API 密钥"), {
+      target: { value: "adapter-access-token" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "使用语音识别OpenAI 官方" }))
+
+    const stored = storedConfig()
+    expect(stored.asr.endpoint).toBe("https://api.openai.com/v1")
+    expect(stored.asr.apiKey).toBe("")
+  })
+
   it("keeps the API key field available on a loopback preset so an adapter access token can be filled in", () => {
     render(<SpeechServiceCard />)
     selectApiTransportForBothServices()

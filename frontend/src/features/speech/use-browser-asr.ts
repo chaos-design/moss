@@ -15,6 +15,7 @@ import { normalizeSpeechTranscript, stripSpeechAnnotations } from "@/lib/call-ru
 import {
   isRetryableRecognitionFailure,
   SpeechApiClientError,
+  shouldPreserveRecognitionAudio,
   supportsBrowserSpeechRecognition,
   transcribeSpeechAudio,
 } from "@/lib/speech-client"
@@ -247,6 +248,13 @@ export function useBrowserAsr({
                 ? error
                 : new SpeechApiClientError("语音识别接口暂时不可用")
             if (!isRetryableRecognitionFailure(failure)) {
+              if (shouldPreserveRecognitionAudio(failure)) {
+                // 429 等瞬态失败不做自动重试，但保留录音并亮重试按钮，
+                // 否则限流会静默吞掉学习者刚说完的一整段话。
+                capturePausedRef.current = true
+                failedUploadRef.current = audio
+                setRecognitionRetryPending(true)
+              }
               onErrorRef.current(failure)
               return
             }
@@ -476,12 +484,19 @@ export function useBrowserAsr({
     }
     failedUploadRef.current = null
     setRecognitionRetryPending(false)
+    // 捕获发起重试时的会话 id：重试未结算时可能已经结束通话并开了新会话，
+    // 旧重试的 finally 不能再碰新会话刚校准好的采集检测器。
+    const requestId = requestIdRef.current
     // 重试也走同一条串行队列，避免与新的断句上传交错乱序。
     uploadQueueRef.current = uploadQueueRef.current
       .then(() => uploadRecordedAudio(audio))
       .catch(() => {})
     void uploadQueueRef.current.finally(() => {
-      if (failedUploadRef.current === null) {
+      if (
+        requestId === requestIdRef.current &&
+        activeRef.current &&
+        failedUploadRef.current === null
+      ) {
         // 重试成功：恢复采集继续下一轮。
         capturePausedRef.current = false
         armCaptureTracker()

@@ -11,6 +11,7 @@ import {
   parseExpressionStudyState,
   recordExpressionProgress,
   renameExpressionGroup,
+  resolveExpressionGroupIdByName,
   saveExpressionFilters,
   toggleExpressionFavorite,
   toggleExpressionGroupItem,
@@ -25,6 +26,21 @@ describe("expression study state", () => {
     expect(parsed.groups).toEqual({})
     expect(parsed.progress).toEqual({})
     expect(parsed.filters.value).toEqual({ query: "", categories: [], source: "all" })
+  })
+
+  it("resolves a recommended group by its real name instead of the fixed id", () => {
+    const state = createExpressionGroup(
+      createEmptyExpressionStudyState(),
+      "user-group-1",
+      "  A2 · 入门常用 ",
+      t("2026-01-01T00:00:00.000Z"),
+    )
+    expect(resolveExpressionGroupIdByName(state, "A2 · 入门常用", "recommended:level-A2")).toBe(
+      "user-group-1",
+    )
+    expect(resolveExpressionGroupIdByName(state, "B1 · 进阶", "recommended:level-B1")).toBe(
+      "recommended:level-B1",
+    )
   })
 
   it("drops malformed entries instead of letting them reach the merge", () => {

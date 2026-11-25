@@ -30,7 +30,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { requestGeneratedExpressions } from "@/features/expressions/expression-generation-client"
 import { ExpressionJsonEditor } from "@/features/expressions/expression-json-editor"
-import { expressionGenerationPhraseLimit } from "@/lib/expression-generation"
+import {
+  expressionGenerationPhraseLimit,
+  normalizeGenerationPhrases,
+} from "@/lib/expression-generation"
 import {
   applyExpressionImportDuplicateStrategy,
   countExistingExpressionDuplicates,
@@ -197,10 +200,9 @@ export function ExpressionImportDialog({
   }
 
   async function handleGenerate() {
-    const phrases = phraseInput
-      .split(/[\n,，;；]+/)
-      .map((phrase) => phrase.trim())
-      .filter(Boolean)
+    // 与服务端用同一套归一化/去重：大小写、空白差异不算新条目，顿号也算分隔符，
+    // 否则 11 行里含重复写法会被客户端误判为超限而无法生成。
+    const phrases = normalizeGenerationPhrases(phraseInput.split(/[\n,，;；、]+/))
     setGenerationError("")
     setGenerationSummary("")
     if (phrases.length === 0) {

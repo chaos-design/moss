@@ -36,6 +36,17 @@ export function isRetryableRecognitionFailure(error: unknown) {
   return error.status === undefined || error.status >= 500
 }
 
+/**
+ * 失败后是否保留录音供手动重试。429 是瞬时限流：自动重试没有意义（等待周期不可知），
+ * 但整段录音必须留下，否则学习者刚说的话在触发限流后被静默丢弃、无法重试。
+ */
+export function shouldPreserveRecognitionAudio(error: unknown) {
+  return (
+    error instanceof SpeechApiClientError &&
+    (error.status === 429 || isRetryableRecognitionFailure(error))
+  )
+}
+
 async function blobToBase64(blob: Blob) {
   const buffer = new Uint8Array(await blob.arrayBuffer())
   let binary = ""

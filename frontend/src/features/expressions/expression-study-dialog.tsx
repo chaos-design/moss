@@ -760,7 +760,11 @@ function DictationCard({
           <Button
             type="button"
             onClick={() => void dictation.startRecording()}
-            disabled={!dictation.supported || dictation.phase === "transcribing"}
+            disabled={
+              !dictation.supported ||
+              dictation.phase === "playing" ||
+              dictation.phase === "transcribing"
+            }
           >
             <MicIcon data-icon="inline-start" />
             开始录音

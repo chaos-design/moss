@@ -668,6 +668,9 @@ function SpeechEndpointFields({
       endpoint: preset.endpoint,
       model: preset.model,
       voice: "",
+      // 本机适配器预设保留访问令牌（它就是给 5583/5584 用的）；切到云端官方端点时
+      // 必须清空，否则本机令牌会作为 Bearer 发往第三方。
+      ...(isLoopbackSpeechEndpoint(preset.endpoint) ? {} : { apiKey: "" }),
     })
   }
 

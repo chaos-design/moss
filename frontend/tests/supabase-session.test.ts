@@ -31,11 +31,12 @@ describe("resolveSessionUser", () => {
     expect(mocks.getSession).not.toHaveBeenCalled()
   })
 
-  it("falls back to the cookie session only on network failures", async () => {
+  it("never treats the unverified cookie session as an authenticated identity", async () => {
     mocks.getUser.mockRejectedValue(networkFailure)
     mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "u2" } } } })
 
-    expect(await resolveSessionUser(authClient())).toEqual({ id: "u2" })
+    expect(await resolveSessionUser(authClient())).toBeNull()
+    expect(mocks.getSession).not.toHaveBeenCalled()
   })
 
   it("returns null when the credential is rejected without falling back", async () => {
@@ -49,11 +50,12 @@ describe("resolveSessionUser", () => {
     expect(mocks.getSession).not.toHaveBeenCalled()
   })
 
-  it("returns null when the cookie fallback also fails", async () => {
+  it("fails closed on a network failure without consulting the cookie", async () => {
     mocks.getUser.mockRejectedValue(networkFailure)
     mocks.getSession.mockRejectedValue(new Error("still unreachable"))
 
     expect(await resolveSessionUser(authClient())).toBeNull()
+    expect(mocks.getSession).not.toHaveBeenCalled()
   })
 })
 

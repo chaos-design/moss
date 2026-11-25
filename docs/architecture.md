@@ -277,6 +277,9 @@ flowchart LR
   仅当服务端连不上 Supabase Auth（如本机代理环境下 Node fetch 不走代理）时，才降级为只读
   会话 cookie 的 `getSession()`，避免把已登录用户 307 弹回 `/login` 造成跳转空转；
   无会话（400）和凭证无效（401）仍一律按未登录处理。
+  `getSession()` 在服务端不验签、cookie 里的 user 对象客户端可控，因此该降级**只用于导航
+  UX**，绝不返回给 `resolveSessionUser()`：API 授权、限流键、语音回环鉴权与账户操作一律
+  只认联网验签通过的 `getUser()` 结果，网络不可达时失败关闭。
 - 用户表和向量表启用 RLS；RPC 使用 `auth.uid()`，调用者不能指定其他用户。
 - 账户导出使用当前用户 session 与 RLS；账户删除的 Admin API 仅在邮箱二次确认后调用，
   删除后必须逐表验证残留。service-role key 和审计 HMAC 密钥只存在服务端。
@@ -290,8 +293,11 @@ flowchart LR
   `::1` 内置允许但仅限规则表语音端口（5578/5580/5583/5584），且生产构建要求已登录会话
   （无认证服务的自托管可用 `MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH=true` 显式开启匿名），
   用于本机 local 接口（应用与语音服务同机的自托管场景），非回环私网仍拒绝。
-  限流键跟随请求者（用户 ID 或来源 IP），不取请求体 endpoint。浏览器传入的语音密钥只在
-  当次转发中使用，不落盘、不记录、不返回客户端。上游请求 30 秒超时且不跟随重定向。
+  限流键跟随请求者（用户 ID），不取请求体 endpoint。匿名请求不信任客户端传入的
+  `x-forwarded-for` / `x-real-ip`：生产环境默认所有匿名请求共用一个桶，只有部署方显式设置
+  `MOSS_TRUST_PROXY_HEADERS=true`（前面是可信反代、会覆写这两个头）时才按来源 IP 分桶。
+  浏览器传入的语音密钥只在当次转发中使用，不落盘、不记录、不返回客户端。上游请求
+  30 秒超时且不跟随重定向。
 - 语音链路的端口、本地模型、音色别名、格式映射、长度/超时限制与测试合成默认值统一由
   `frontend/src/lib/speech-rules.json` 提供，前端规则封装与本机适配器启动脚本共用；
   规则归纳与消费方见 `docs/speech-rules.md`。`/api/speech/tts/test` 与本机适配器

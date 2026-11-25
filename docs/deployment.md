@@ -144,8 +144,10 @@ NEXT_PUBLIC_TTS_LOCAL_API_MODEL=eleven_flash_v2_5
 `MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH=true` 开启匿名回环访问（默认关闭，失败关闭）。
 同机自托管的 `pnpm start` 登录后可用；Vercel 等无本机服务的环境不可用该链路。
 
-`/api/speech/*` 的限流键跟随请求者（登录用户按用户 ID，匿名按来源 IP），而不是请求体里
-的 endpoint，换端口或路径段无法绕过限流。
+`/api/speech/*` 的限流键跟随请求者（登录用户按用户 ID），而不是请求体里的 endpoint，
+换端口或路径段无法绕过限流。匿名请求不信任客户端传入的 `x-forwarded-for` / `x-real-ip`：
+生产默认所有匿名请求共用一个桶；只有前面是可信反代、会覆写这两个头时才设置
+`MOSS_TRUST_PROXY_HEADERS=true` 启用按来源 IP 分桶。
 
 设置卡片还提供“使用 Fish Audio”一键填入，对应下列变量（默认指向 5584 的 Fish Audio
 适配器）：
@@ -304,15 +306,18 @@ pnpm db:test:remote
 该检查要求所有业务表和记忆 RPC 对匿名角色返回 PostgreSQL `42501` 权限错误。它不会写入
 数据；新建、升级和认证用户 RLS 仍需在隔离项目中验证。
 
-**认证降级的信任边界**：服务端 API 路由与 `/workspace` 守卫共用 `resolveSessionUser`
-（`frontend/src/lib/supabase/session.ts`）。当 Node 侧 `getUser()` 连不上 Supabase Auth
-（`AuthRetryableFetchError` 等网络不可达）时，降级为读取本地会话 cookie 的 `getSession()`；
-凭证无效（401）或无会话（400）仍按未登录处理。因此：
+**认证降级的信任边界**：会话解析拆成两条互不相交的路径
+（`frontend/src/lib/supabase/session.ts`）：
 
-- 降级路径下的**页面守卫是提示性的**——它决定跳转/提示，不是数据边界。
-- **数据安全始终依赖 PostgREST/RLS**：所有数据读写经 PostgREST 或 `check_rate_limit`
-  等 RPC，JWT 由 Supabase 服务端验签。伪造的会话 cookie 读不到真实数据。
-- 部署方应确保 `pnpm db:test`（及远端 `db:test:remote`）在上线前通过，匿名访问被拒。
+- `resolveSessionUser()` 是**唯一的授权入口**，只接受联网验签的 `getUser()` 结果。服务端
+  API 路由、语音回环鉴权、限流键与账户操作全部走这里；网络不可达或凭证无效时返回
+  `null`，失败关闭。
+- `hasUsableSession()` 只用于 `/workspace` 守卫与登录页跳转的导航 UX。Node 侧连不上
+  Supabase Auth 时它可读本地 cookie，但 `getSession()` 在服务端不验签、cookie 里的 user
+  对象客户端可控，因此其结果**不代表身份**，不得用于任何授权或限流。
+
+因此页面守卫在降级路径下是提示性的，真正的数据边界是 PostgREST/RLS 和上述严格授权入口。
+部署方应确保 `pnpm db:test`（及远端 `db:test:remote`）在上线前通过，匿名访问被拒。
 
 准备两个仅用于验收且已确认邮箱的账户，并配置
 `SUPABASE_TEST_USER_A_EMAIL`、`SUPABASE_TEST_USER_A_PASSWORD`、

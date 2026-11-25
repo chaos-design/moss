@@ -118,6 +118,7 @@ class ElevenLabsAppTest(unittest.TestCase):
             ({"input": ""}, "invalid_text"),
             ({"input": "Hello.", "speed": True}, "invalid_speed"),
             ({"input": "Hello.", "speed": 3}, "invalid_speed"),
+            ({"input": "Hello.", "speed": 10**400}, "invalid_speed"),
             ({"input": "Hello.", "response_format": "aac"}, "unsupported_format"),
         ]
         with TestClient(self.app) as client:

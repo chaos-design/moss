@@ -139,6 +139,12 @@ class SpeechEndpointTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"]["code"], "invalid_speed")
 
+    def test_rejects_huge_integer_speed(self) -> None:
+        response = self.request({"input": "Hello.", "speed": 10**400})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "invalid_speed")
+
     def test_rejects_oversized_text(self) -> None:
         response = self.request({"input": "a" * 2001})
 

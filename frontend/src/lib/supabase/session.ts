@@ -28,51 +28,66 @@ function isAuthNetworkFailure(error: unknown) {
   )
 }
 
-/**
- * 判断当前服务端请求是否带有可用会话。
- *
- * 正常情况保持 getUser() 的联网严格校验，行为与原来一致。但本机 / 受限网络里 Node 的
- * fetch 可能无法连通 Supabase Auth（浏览器能登录，服务端 getUser() 却报
- * AuthRetryableFetchError: fetch failed）。此时若直接判定未登录，/workspace 会被 307
- * 弹回 /login，登录成功后的跳转就表现为「只刷新当前页面，进不去系统页面」。
- *
- * 因此仅在网络不可达时降级为读取本地 cookie 的 getSession()：它不发网络请求，能读到
- * 浏览器 signInWithPassword 刚写入的会话。会话 cookie 的存储方式、有效期与刷新逻辑
- * 都不变；凭证无效（401）或无会话（400）仍按未登录处理。
- */
-export async function hasUsableSession(supabase: SupabaseAuthClient): Promise<boolean> {
-  return (await resolveSessionUser(supabase)) !== null
-}
+type SessionVerification =
+  | { kind: "user"; user: User }
+  | { kind: "anonymous" }
+  | { kind: "network-error" }
 
-/**
- * 服务端 API 路由共用的会话解析：正常保持 getUser() 的联网严格校验；仅在 Node fetch
- * 连不上 Supabase Auth（AuthRetryableFetchError 等）时降级读本地 cookie 的 getSession()，
- * 与 hasUsableSession（middleware/登录页）语义一致——凭证无效或无会话仍按未登录处理。
- */
-export async function resolveSessionUser(supabase: SupabaseAuthClient): Promise<User | null> {
+/** 唯一的联网校验入口：getUser() 会向 Supabase Auth 验签，是授权判断的唯一可信来源。 */
+async function verifySession(supabase: SupabaseAuthClient): Promise<SessionVerification> {
   try {
     const {
       data: { user },
       error,
     } = await supabase.auth.getUser()
     if (user) {
-      return user
+      return { kind: "user", user }
     }
-    if (!isAuthNetworkFailure(error)) {
-      return null
+    if (error && isAuthNetworkFailure(error)) {
+      return { kind: "network-error" }
     }
+    return { kind: "anonymous" }
   } catch (error) {
-    if (!isAuthNetworkFailure(error)) {
-      return null
-    }
+    return isAuthNetworkFailure(error) ? { kind: "network-error" } : { kind: "anonymous" }
+  }
+}
+
+/**
+ * 服务端 API 路由与服务器 facade 共用的会话解析。
+ *
+ * 只接受 getUser() 联网验签通过的用户。getSession() 在服务端不验签（只检查 cookie 里的
+ * access_token / refresh_token / expires_at 是否存在，user 属性原样返回），绝不能作为授权
+ * 依据，否则伪造 cookie 即可冒充任意用户。网络不可达时此处失败关闭，由调用方决定是否降级。
+ */
+export async function resolveSessionUser(supabase: SupabaseAuthClient): Promise<User | null> {
+  const verified = await verifySession(supabase)
+  return verified.kind === "user" ? verified.user : null
+}
+
+/**
+ * 判断当前服务端请求是否带有可用会话，仅用于导航 UX（middleware / 登录页跳转）。
+ *
+ * Node fetch 连不上 Supabase Auth 时（本机 / 受限网络），getUser() 会抛
+ * AuthRetryableFetchError，浏览器却能正常登录；若直接判未登录，登录后的跳转会表现为
+ * 「只刷新当前页面，进不去系统页面」。因此仅在确认是网络故障时降级读本地 cookie。
+ *
+ * 注意：此处的 getSession() 结果未经验签，只用于决定是否重定向，不代表已认证身份；
+ * 任何 API 授权、限流键与服务操作都必须使用 resolveSessionUser()。
+ */
+export async function hasUsableSession(supabase: SupabaseAuthClient): Promise<boolean> {
+  const verified = await verifySession(supabase)
+  if (verified.kind === "user") {
+    return true
+  }
+  if (verified.kind !== "network-error") {
+    return false
   }
   try {
     const {
       data: { session },
     } = await supabase.auth.getSession()
-    const user = session?.user
-    return user ?? null
+    return Boolean(session?.user)
   } catch {
-    return null
+    return false
   }
 }

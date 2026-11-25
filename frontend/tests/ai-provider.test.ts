@@ -132,6 +132,31 @@ describe("getAiProviderConfig with AI_MODEL_SERVICES", () => {
     })
   })
 
+  it("keeps the embedding model when using AI_MODEL_SERVICES", () => {
+    vi.stubEnv(
+      "AI_MODEL_SERVICES",
+      JSON.stringify([
+        {
+          name: "svc",
+          baseUrl: "https://api.deepseek.com/v1",
+          apiKey: "sk-service",
+          model: "deepseek-chat",
+          apiType: "chat-completions",
+        },
+      ]),
+    )
+    vi.stubEnv("AI_DEFAULT_MODEL_SERVICE", "svc")
+    vi.stubEnv("AI_EMBEDDING_MODEL", "text-embedding-3-small")
+
+    expect(getAiProviderConfig()).toEqual({
+      baseUrl: "https://api.deepseek.com/v1",
+      apiKey: "sk-service",
+      model: "deepseek-chat",
+      apiType: "chat-completions",
+      embeddingModel: "text-embedding-3-small",
+    })
+  })
+
   it("keeps the legacy path when AI_MODEL_SERVICES is empty or invalid", () => {
     vi.stubEnv("AI_MODEL_SERVICES", "")
     vi.stubEnv("AI_BASE_URL", "https://api.example.com/v1")

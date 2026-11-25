@@ -301,6 +301,26 @@ export function isExpressionGroupNameTaken(
   )
 }
 
+/**
+ * 推荐分组的固定 id 可能与用户自建的同名分组冲突（addExpressionsToGroup 会拒绝建同名组）。
+ * 写入和跳转前都按名字解析一次，落到真实存在的组，避免「提示成功但队列为空」。
+ */
+export function resolveExpressionGroupIdByName(
+  state: ExpressionStudyState,
+  name: string,
+  fallbackId: string,
+): string {
+  const normalized = name.trim().toLocaleLowerCase()
+  if (!normalized) {
+    return fallbackId
+  }
+  return (
+    Object.values(state.groups).find(
+      (group) => !group.deletedAt && group.name.trim().toLocaleLowerCase() === normalized,
+    )?.id ?? fallbackId
+  )
+}
+
 export function createExpressionGroup(
   state: ExpressionStudyState,
   id: string,

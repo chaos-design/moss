@@ -107,19 +107,30 @@ export function isAllowedBrowserSpeechEndpoint(value: string) {
 }
 
 // 限流键跟随请求者而不是请求体里的 endpoint：换端口、加 ./ 段都改变不了桶。登录用户按用户
-// 分桶，匿名请求按来源 IP（网关会注入 x-forwarded-for / x-real-ip）分桶。
-// "tts-test" 是诊断合成端点的独立桶（见 tts/test 路由），与正常合成配额分离。
+// 分桶；"tts-test" 是诊断合成端点的独立桶（见 tts/test 路由），与正常合成配额分离。
+//
+// 匿名请求不能信任 x-forwarded-for / x-real-ip：它们在自托管 next start（无受信反向代理）
+// 下完全由客户端控制，换一个头值就能拿到全新桶，限流形同虚设。生产环境默认把全部匿名
+// 请求放进同一个桶（失败关闭，拒绝服务优于放行）；只有部署方显式声明前面是可信代理、
+// 会覆写这两个头时，才按来源 IP 分桶。
 export function speechRateLimitKey(
   request: Request,
-  service: SpeechService | "tts-test",
+  service: SpeechService | "tts-test" | "services",
   userId: string | null,
 ) {
+  const bucket = `speech-${service}`
   if (userId) {
-    return `speech-${service}:${userId}`
+    return `${bucket}:${userId}`
+  }
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.MOSS_TRUST_PROXY_HEADERS !== "true"
+  ) {
+    return `${bucket}:anonymous`
   }
   const forwarded = request.headers.get("x-forwarded-for")
   const clientIp = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim()
-  return `speech-${service}:${clientIp || "unknown"}`
+  return `${bucket}:${clientIp || "unknown"}`
 }
 
 export type LoopbackSpeechAccess =
