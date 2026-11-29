@@ -11,7 +11,11 @@ vi.mock("@/lib/supabase/server", () => ({
 import { POST as asrPost } from "@/app/api/speech/asr/route"
 import { POST as ttsPost } from "@/app/api/speech/tts/route"
 import { resetRateLimitStore } from "@/lib/server/rate-limit"
-import { isAllowedBrowserSpeechEndpoint, speechRateLimitKey } from "@/lib/server/speech-gateway"
+import {
+  authorizeLoopbackSpeech,
+  isAllowedBrowserSpeechEndpoint,
+  speechRateLimitKey,
+} from "@/lib/server/speech-gateway"
 
 const validEndpoint = {
   endpoint: "https://speech.example.com/v1",
@@ -107,6 +111,28 @@ describe("loopback speech endpoint policy", () => {
     expect(speechRateLimitKey(new Request("https://moss.local"), "tts-test", null)).toBe(
       "speech-tts-test:unknown",
     )
+  })
+})
+
+describe("production speech requester identity", () => {
+  it("resolves a signed-in requester for a public BYOK endpoint instead of falling into the anonymous bucket", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("AI_ALLOWED_BROWSER_SPEECH_HOSTS", "speech.example.com")
+    mocks.getSupabaseServerClient.mockResolvedValue(createSupabase("user-1"))
+
+    const access = await authorizeLoopbackSpeech("https://speech.example.com/v1")
+    expect(access).toEqual({ ok: true, userId: "user-1" })
+  })
+
+  it("keeps an anonymous public endpoint usable but unidentified", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("AI_ALLOWED_BROWSER_SPEECH_HOSTS", "speech.example.com")
+    mocks.getSupabaseServerClient.mockResolvedValue(createSupabase(null))
+
+    expect(await authorizeLoopbackSpeech("https://speech.example.com/v1")).toEqual({
+      ok: true,
+      userId: null,
+    })
   })
 })
 

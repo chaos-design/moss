@@ -403,6 +403,44 @@ describe("useBrowserAsr", () => {
     expect(onError).toHaveBeenCalledTimes(1)
   })
 
+  it("releases a self-acquired stream when the call stops before permission resolves", async () => {
+    const previousGraph = ApiAudioGraphStub.latest
+    stubApiAudioGraph()
+    const track = { stop: vi.fn() }
+    let resolvePermission: (stream: { getTracks: () => Array<{ stop: () => void }> }) => void =
+      () => {}
+    const permission = new Promise<{ getTracks: () => Array<{ stop: () => void }> }>(
+      (resolve) => {
+        resolvePermission = resolve
+      },
+    )
+    Object.assign(navigator, {
+      mediaDevices: { getUserMedia: vi.fn().mockReturnValue(permission) },
+    })
+
+    render(
+      <BrowserAsrProbe
+        endpoint={apiEndpoint}
+        onError={vi.fn()}
+        onPartial={vi.fn()}
+        onProcessingChange={vi.fn()}
+        onSpeechStart={vi.fn()}
+        onTranscript={vi.fn()}
+      />,
+    )
+
+    screen.getByRole("button", { name: "start" }).click()
+    screen.getByRole("button", { name: "stop" }).click()
+    await act(async () => {
+      resolvePermission({ getTracks: () => [track] })
+      await Promise.resolve()
+    })
+
+    expect(track.stop).toHaveBeenCalledTimes(1)
+    // 旧会话不再安装采集图，也就不会残留定时器或持续占用麦克风。
+    expect(ApiAudioGraphStub.latest).toBe(previousGraph)
+  })
+
   it("uploads a completed speech turn as WAV for the API transport", async () => {
     vi.useFakeTimers()
     try {

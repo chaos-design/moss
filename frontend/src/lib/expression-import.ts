@@ -74,7 +74,18 @@ export function applyExpressionImportDuplicateStrategy(
     ...result,
     items: result.items.map((item) => {
       const match = existing.get(normalizeExpressionPhrase(item.phrase))
-      return match ? { ...item, sceneCategory: match.sceneCategory } : item
+      // clientId / id 由 sceneCategory:phrase 哈希而来：只改场景不改身份会让 upsert 插入一行
+      // 与已有 (user_id, scene_category, normalized_phrase) 唯一约束冲突（23505 → 409），
+      // 本地也会因为 clientId 变化而失去「已在长期记忆中」的标记。覆盖必须整条身份对齐。
+      return match
+        ? {
+            ...item,
+            sceneCategory: match.sceneCategory,
+            clientId: match.clientId,
+            id: match.id,
+            source: match.source,
+          }
+        : item
     }),
   }
 }

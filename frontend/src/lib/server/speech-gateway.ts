@@ -137,30 +137,34 @@ export type LoopbackSpeechAccess =
   | { ok: true; userId: string | null }
   | { ok: false; error: SpeechGatewayError }
 
-// 生产环境访问本机回环语音服务要求已登录会话：回环代理背后是部署主机自己的端口与适配器
-// 配额，不应向匿名访客开放。未配置认证服务的自托管部署可以显式设置
-// MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH=true 开启匿名访问（默认关闭，失败关闭）。
-// 开发环境与公网 HTTPS 端点不受影响；登录用户的 id 同时供限流键复用，避免二次鉴权。
+// 两个职责不同的判断合并在一次会话解析里：
+// 1) 门禁只针对生产环境的本机回环端点——它代理部署主机自己的端口与配额，不应向匿名访客开放；
+//    未配置认证服务的自托管部署可用 MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH=true 显式开启。
+// 2) 请求者身份用于限流键，对所有端点都适用。公网 BYOK 用户已登录时若返回 null，会被并入
+//    失败关闭的匿名共享桶，任意一个客户端都能打满配额令其他用户全部 429。因此生产环境无论
+//    端点是否回环都要解析一次 getUser()；门禁仍只作用于回环端点。
+// 开发环境不做联网验签，限流按 IP 分桶，保持本地调试行为不变。
 export async function authorizeLoopbackSpeech(endpoint: string): Promise<LoopbackSpeechAccess> {
-  if (process.env.NODE_ENV !== "production" || !isLoopbackSpeechEndpoint(endpoint)) {
+  if (process.env.NODE_ENV !== "production") {
     return { ok: true, userId: null }
   }
+  const loopback = isLoopbackSpeechEndpoint(endpoint)
   const client = await getSupabaseServerClient()
   if (!client) {
-    if (process.env.MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH === "true") {
-      return { ok: true, userId: null }
+    if (loopback && process.env.MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH !== "true") {
+      return {
+        ok: false,
+        error: new SpeechGatewayError(
+          "speech_unauthorized",
+          "本机回环语音服务要求登录，或由部署方显式开启匿名访问（MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH=true）。",
+          401,
+        ),
+      }
     }
-    return {
-      ok: false,
-      error: new SpeechGatewayError(
-        "speech_unauthorized",
-        "本机回环语音服务要求登录，或由部署方显式开启匿名访问（MOSS_ALLOW_ANONYMOUS_LOOPBACK_SPEECH=true）。",
-        401,
-      ),
-    }
+    return { ok: true, userId: null }
   }
   const user = await resolveSessionUser(client)
-  if (!user) {
+  if (loopback && !user) {
     return {
       ok: false,
       error: new SpeechGatewayError(
@@ -170,7 +174,7 @@ export async function authorizeLoopbackSpeech(endpoint: string): Promise<Loopbac
       ),
     }
   }
-  return { ok: true, userId: user.id }
+  return { ok: true, userId: user?.id ?? null }
 }
 
 export function parseSpeechApiEndpoint(value: unknown): SpeechApiEndpoint | null {

@@ -44,8 +44,13 @@ function findCompatiblePython() {
 
 function createEnvironment() {
   if (commandExists("uv")) {
-    run("uv", ["venv", "--python", "3.12", venvDir])
-    return
+    try {
+      run("uv", ["venv", "--python", "3.12", venvDir])
+      return
+    } catch (error) {
+      // 离线机器上 uv 可能拉不到 3.12，但系统里已有兼容的 3.10/3.11；不要因此放弃安装。
+      console.warn("[fishaudio] uv 无法创建 3.12 环境，改用已安装的兼容 Python。", error)
+    }
   }
   const python = findCompatiblePython()
   if (!python) {

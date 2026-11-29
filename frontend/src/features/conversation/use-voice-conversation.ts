@@ -243,7 +243,8 @@ export function useVoiceConversation({
           accurate: validation.status !== "improve",
         })
 
-        speak(assistantMessage.content)
+        // 带上消息 id：两段内容相同的回复必须各自定位停止态，不能回退到按文本匹配。
+        speak(assistantMessage.content, false, assistantMessage.id)
       } catch (error) {
         if (
           requestId !== conversationRequestRef.current ||

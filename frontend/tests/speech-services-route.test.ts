@@ -1,8 +1,21 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { GET } from "@/app/api/speech/services/route"
+import { resetRateLimitStore } from "@/lib/server/rate-limit"
+
+const mocks = vi.hoisted(() => ({ getSupabaseServerClient: vi.fn() }))
+
+vi.mock("@/lib/supabase/server", () => ({
+  getSupabaseServerClient: mocks.getSupabaseServerClient,
+}))
+
+beforeEach(() => {
+  resetRateLimitStore()
+  mocks.getSupabaseServerClient.mockReset().mockResolvedValue(null)
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 function jsonResponse(status: number) {
@@ -125,6 +138,26 @@ describe("GET /api/speech/services", () => {
     }
 
     expect(body.data.services.find((service) => service.id === "moss-asr")?.state).toBe("down")
+  })
+
+  it("buckets authenticated re-probes by user id rather than a shared anonymous bucket", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200)))
+    const signedIn = (id: string) => ({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({ data: { user: { id } }, error: null }),
+        getSession: vi.fn(),
+      },
+    })
+
+    mocks.getSupabaseServerClient.mockResolvedValue(signedIn("user-1"))
+    for (let index = 0; index < 30; index += 1) {
+      expect((await GET()).status).toBe(200)
+    }
+    expect((await GET()).status).toBe(429)
+
+    mocks.getSupabaseServerClient.mockResolvedValue(signedIn("user-2"))
+    expect((await GET()).status).toBe(200)
   })
 
   it("marks a service as not ready when the probe throws", async () => {

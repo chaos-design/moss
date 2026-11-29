@@ -1258,6 +1258,12 @@ describe("useVoiceConversation", () => {
       "Would you like it hot or iced?",
       expect.objectContaining({ speed: 0.92 }),
     )
+    // 自动播报必须标记到这条消息的身份；否则两段相同回复会同时显示停止态。
+    expect(result.current.speechTargetMessageId).toBe(
+      result.current.messages.find(
+        (message) => message.content === "Would you like it hot or iced?",
+      )?.id,
+    )
     expect(result.current.history).toHaveLength(1)
     const savedSessionId = result.current.currentSessionId
 

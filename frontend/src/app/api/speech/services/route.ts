@@ -15,9 +15,11 @@ import { resolveSessionUser } from "@/lib/supabase/session"
 export async function GET(
   request: Request = new Request("https://moss.local/api/speech/services"),
 ) {
+  let userId: string | null = null
   if (process.env.NODE_ENV === "production") {
     const client = await getSupabaseServerClient()
-    if (!client || !(await resolveSessionUser(client))) {
+    const user = client ? await resolveSessionUser(client) : null
+    if (!user) {
       return NextResponse.json(
         {
           error: {
@@ -28,10 +30,11 @@ export async function GET(
         { status: 401 },
       )
     }
+    userId = user.id
   }
 
   const limited = isRateLimited({
-    key: speechRateLimitKey(request, "services", null),
+    key: speechRateLimitKey(request, "services", userId),
     limit: 30,
     windowMs: 60_000,
   })

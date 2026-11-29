@@ -131,6 +131,11 @@ export function GlobalSearchDialog() {
     setActiveIndex(0)
   }, [activeGroup, deferredQuery])
 
+  // 学习记忆在搜索打开期间写入会改变结果集；不收敛下标会让键盘导航指向空项、回车失效。
+  useEffect(() => {
+    setActiveIndex((current) => Math.min(current, Math.max(visibleResults.length - 1, 0)))
+  }, [visibleResults.length])
+
   useEffect(() => {
     if (!open || !keyboardNavigationRef.current) {
       return

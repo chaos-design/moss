@@ -21,9 +21,9 @@
 | `DELETE /api/account` | Supabase session + 邮箱确认 | 5 次/小时/用户 | 删除账户并审计残留 |
 | `POST /api/memory-documents` | Supabase session | 60 次/分钟/用户 | 复习、跟读与表达学习向量记忆 |
 | `POST /api/translation` | Supabase session 或加密自带配置 | 30 次/分钟/主体 | 单条翻译 |
-| `POST /api/speech/asr` | 无（请求自带端点配置） | 120 次/分钟/endpoint | 单段语音转写 |
-| `POST /api/speech/tts` | 无（请求自带端点配置） | 240 次/分钟/endpoint | 文本转音频 |
-| `GET /api/speech/services` | 无 | 无 | 探测本机语音服务是否在线 |
+| `POST /api/speech/asr` | 无（请求自带端点配置；回环需登录） | 120 次/分钟/请求者 | 单段语音转写 |
+| `POST /api/speech/tts` | 无（请求自带端点配置；回环需登录） | 240 次/分钟/请求者 | 文本转音频 |
+| `GET /api/speech/services` | 生产环境需 Supabase session | 30 次/分钟/主体（生产环境） | 探测本机语音服务是否在线 |
 | `WS /v1/asr/stream` | 可选部署 token | 连接数与消息大小限制 | PCM 与转写 |
 | FunASR 2-pass WebSocket | 由本地服务决定 | 由本地服务决定 | PCM 与转写 |
 | `POST /v1/tts/synthesize` | loopback + Origin | 文本长度与服务资源限制 | 文本与 WAV |
@@ -267,6 +267,8 @@ Fish Audio voice model ID（reference_id），可留空使用内置默认音色�
 ```
 
 - 单次探活超时 900ms，四个服务并行。
+- 生产环境要求已登录会话（401 `speech_unauthorized`），并按 30 次/分钟限流（429）；开发环境
+  不要求登录。限流键规则同 `/api/speech/*`，见上文代理头说明。
 - `state` 三态：`ready`（2xx）；`unconfigured`（收到响应但非 2xx，且 body 带
   `configured: false`，即适配器在线但缺上游密钥）；`down`（探活失败或其余非 2xx）。
   二值 `ready` 字段保留兼容，仅当 `state === "ready"` 时为 `true`。
@@ -342,7 +344,7 @@ Fish Audio voice model ID（reference_id），可留空使用内置默认音色�
 - 模型与音色是否必填由服务端决定：空值按契约省略字段转发，本机适配器与自建网关使用自己的
   默认模型/音色；强制要求模型的云端服务会返回明确的上游错误。字段规范见
   [语音服务通用规则配置](./speech-rules.md#配置字段规范)。
-- 端点策略、限流（240 次/分钟/endpoint）与错误码语义同 `/api/speech/asr`。
+- 端点策略、限流（240 次/分钟/请求者）与错误码语义同 `/api/speech/asr`。
 - 上游返回非 `audio/*` 内容时记为 `speech_invalid_response`，浏览器据此回退到系统语音。
 
 ## POST `/api/speech/tts/test`
@@ -377,7 +379,7 @@ Fish Audio voice model ID（reference_id），可留空使用内置默认音色�
 
 上游不可达、返回非音频内容或音频不完整时，仍返回 HTTP 200 但带有 `ok: false` 与
 `error: { code, message }`，便于设置页直接展示原因；只有本地参数校验与限流失败才返回标准
-4xx。限流按 `speech-tts-test:<endpoint>` 单独计数，验证操作不会占满正常合成配额。
+4xx。限流按 `speech-tts-test:<请求者>` 单独计数，验证操作不会占满正常合成配额。
 
 本机 5583 / 5584 适配器另提供专用自检探针 `POST /v1/audio/speech/test`（同样只返回诊断），
 可用 `pnpm elevenlabs:test:synthesis` 或 `pnpm fishaudio:test:synthesis` 复跑；详见

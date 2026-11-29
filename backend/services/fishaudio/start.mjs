@@ -57,7 +57,7 @@ function loadRuleDefaults() {
     const provider = rules.fishAudio ?? {}
     const defaults = {
       MOSS_FISHAUDIO_HOST: rules.loopbackHosts[0],
-      MOSS_FISHAUDIO_PORT: String(provider.port ?? 5584),
+      MOSS_FISHAUDIO_PORT: String(rules.services?.fishAudio?.port ?? 5584),
       MOSS_FISHAUDIO_TTS_MODEL: rules.models?.fishAudio?.tts,
       MOSS_FISHAUDIO_ASR_MODEL: rules.models?.fishAudio?.asr,
       MOSS_FISHAUDIO_DEFAULT_VOICE: provider.defaultVoice,

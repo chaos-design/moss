@@ -7,6 +7,7 @@ import {
   parseExpressionImport,
   parseExpressionJsonImport,
 } from "@/lib/expression-import"
+import { normalizeExpressionPhrase } from "@/lib/expression-library-schema"
 
 const validExpression = {
   phrase: "keep an eye on",
@@ -140,6 +141,11 @@ describe("expression import", () => {
     ).items
     expect(overwritten).toHaveLength(1)
     expect(overwritten[0]?.sceneCategory).toBe("health")
+    // 身份必须一起对齐：clientId 仍指向旧场景时，云端 upsert 会撞 (user_id, scene_category,
+    // normalized_phrase) 唯一约束返回 409，本地「已在长期记忆中」标记也会丢失。
+    const existingItem = existingHealth.get(normalizeExpressionPhrase(validExpression.phrase))
+    expect(overwritten[0]?.clientId).toBe(existingItem?.clientId)
+    expect(overwritten[0]?.id).toBe(existingItem?.id)
   })
 
   it("accepts expression rows from a Moss account export", async () => {

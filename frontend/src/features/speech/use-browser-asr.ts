@@ -210,11 +210,16 @@ export function useBrowserAsr({
   }, [setProcessing])
 
   const uploadRecordedAudio = useCallback(
-    async (audio: Blob | null) => {
+    async (audio: Blob | null, queuedRequestId = requestIdRef.current) => {
       if (!audio || audio.size === 0) {
         return
       }
-      const requestId = requestIdRef.current
+      // 入队时就固化会话 id：teardown 只会重置队列引用，已经排好的 .then 仍会执行；
+      // 若等到执行时才读取当前 id，上一会话的录音会以新会话身份上传并生成消息。
+      if (queuedRequestId !== requestIdRef.current) {
+        return
+      }
+      const requestId = queuedRequestId
       setProcessing(true)
       try {
         // 5xx / 网络失败自动重试两次（线性退避）；4xx 是参数或凭据问题，重试无意义。
@@ -311,9 +316,10 @@ export function useBrowserAsr({
     }
     const resampled = resamplePcm(samples, graph.context.sampleRate, apiUploadSampleRate)
     const audio = encodeWavBlob(resampled, apiUploadSampleRate)
+    const requestId = requestIdRef.current
     // 串行提交：上传任务在前一个任务结算后执行；catch 兜底保证队列永不卡死。
     uploadQueueRef.current = uploadQueueRef.current
-      .then(() => uploadRecordedAudio(audio))
+      .then(() => uploadRecordedAudio(audio, requestId))
       .catch(() => {})
   }, [uploadRecordedAudio])
 
@@ -371,6 +377,7 @@ export function useBrowserAsr({
       teardown()
       activeRef.current = true
       requestIdRef.current += 1
+      const startRequestId = requestIdRef.current
 
       if (endpointRef.current.transport === "api") {
         if (typeof window.AudioContext === "undefined") {
@@ -378,6 +385,16 @@ export function useBrowserAsr({
         }
         const mediaStream =
           stream ?? (await navigator.mediaDevices.getUserMedia({ audio: true }))
+        // 等待授权期间可能已经 stop/重新 start：新会话不能接手旧会话的流，
+        // 否则自建流的轨道无人释放、音频图与定时器挂在已结束的会话上。
+        if (!activeRef.current || startRequestId !== requestIdRef.current) {
+          if (!stream) {
+            for (const track of mediaStream.getTracks()) {
+              track.stop()
+            }
+          }
+          return
+        }
         selfAcquiredStreamRef.current = !stream
         streamRef.current = mediaStream
 
@@ -489,7 +506,7 @@ export function useBrowserAsr({
     const requestId = requestIdRef.current
     // 重试也走同一条串行队列，避免与新的断句上传交错乱序。
     uploadQueueRef.current = uploadQueueRef.current
-      .then(() => uploadRecordedAudio(audio))
+      .then(() => uploadRecordedAudio(audio, requestId))
       .catch(() => {})
     void uploadQueueRef.current.finally(() => {
       if (
