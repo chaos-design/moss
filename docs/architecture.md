@@ -273,10 +273,12 @@ flowchart LR
 ## 7. 安全与资源边界
 
 - `/workspace/**` 在非演示模式下由 `proxy.ts` 刷新并验证 Supabase session；登录页的服务端
-  已登录态判定复用同一 `hasUsableSession()`。正常情况用联网的 `getUser()` 严格校验，
-  仅当服务端连不上 Supabase Auth（如本机代理环境下 Node fetch 不走代理）时，才降级为只读
-  会话 cookie 的 `getSession()`，避免把已登录用户 307 弹回 `/login` 造成跳转空转；
-  无会话（400）和凭证无效（401）仍一律按未登录处理。
+  已登录态判定复用同一 `hasUsableSession()`。正常情况用联网的 `getUser()` 严格校验。
+  cookie 降级只用于导航 UX，而且生产构建默认失败关闭——网络不可达时不读未验签 cookie，
+  避免伪造会话穿过页面守卫；开发环境，或显式设置
+  `MOSS_ALLOW_UNVERIFIED_SESSION_FALLBACK=true` 的受限网络自托管部署，才在确认是网络故障时
+  读取本地 cookie，避免把已登录用户 307 弹回 `/login` 造成跳转空转。无会话（400）和凭证
+  无效（401）在任何环境下都按未登录处理。
   `getSession()` 在服务端不验签、cookie 里的 user 对象客户端可控，因此该降级**只用于导航
   UX**，绝不返回给 `resolveSessionUser()`：API 授权、限流键、语音回环鉴权与账户操作一律
   只认联网验签通过的 `getUser()` 结果，网络不可达时失败关闭。
@@ -284,8 +286,9 @@ flowchart LR
 - 账户导出使用当前用户 session 与 RLS；账户删除的 Admin API 仅在邮箱二次确认后调用，
   删除后必须逐表验证残留。service-role key 和审计 HMAC 密钥只存在服务端。
 - 浏览器可保存多个模型配置，但仅当前启用项使用 RSA-OAEP + AES-256-GCM 信封传输；
-  服务端只在当前请求内解密。推理配置由 `resolveProviderConfig` 单点解析：服务端 `AI_*`
-  环境变量优先，浏览器 BYOK 信封只在服务端未配置时回退；鉴权与限流按实际使用的来源判定。
+  服务端只在当前请求内解密。推理配置由 `resolveProviderConfig` 单点解析：显式浏览器 BYOK
+  信封优先（用的是学习者自己的密钥），未携带时才回退服务端 `AI_*` 环境变量；鉴权与限流按
+  实际使用的来源判定。
 - 推理 URL 只允许公网 HTTPS，开发环境额外允许 loopback；生产环境的浏览器自带模型主机
   受显式白名单约束，且 Provider 请求不跟随重定向。
 - `/api/speech/asr` 与 `/api/speech/tts` 沿用同一端点策略，生产环境额外受

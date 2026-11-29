@@ -939,7 +939,7 @@ describe("POST /api/conversation authentication", () => {
     expect(providerRequest.model).toBe("byo-model")
   })
 
-  it("uses the server provider even when the client sends a BYOK config", async () => {
+  it("uses the learner's BYOK even when a server provider is configured", async () => {
     vi.stubEnv("AI_API_KEY", "server-secret")
     vi.stubEnv("AI_BASE_URL", "https://server.example.com/v1")
     vi.stubEnv("AI_MODEL_NAME", "server-model")
@@ -988,20 +988,43 @@ describe("POST /api/conversation authentication", () => {
 
     expect(response.status).toBe(200)
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://server.example.com/v1/chat/completions",
+      "https://byo.example.com/v1/chat/completions",
       expect.anything(),
     )
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({
-      Authorization: "Bearer server-secret",
+      Authorization: "Bearer browser-secret",
     })
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).model).toBe("server-model")
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).model).toBe("byo-model")
   })
 
-  it("does not bypass auth with a BYOK config while the server config is active", async () => {
+  it("allows BYOK without Supabase auth even while a server config is active", async () => {
     vi.stubEnv("AI_API_KEY", "server-secret")
     vi.stubEnv("AI_BASE_URL", "https://server.example.com/v1")
     vi.stubEnv("AI_MODEL_NAME", "server-model")
     getSupabaseServerClient.mockResolvedValue(null)
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  reply: "Sure. What size would you like?",
+                  translation: "好的。要多大杯？",
+                  validation: {
+                    status: "accurate",
+                    corrected: "A latte, please.",
+                    explanation: "表达自然。",
+                  },
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
 
     const response = await POST(
       new Request("https://moss.local/api/conversation", {
@@ -1021,8 +1044,11 @@ describe("POST /api/conversation authentication", () => {
       }),
     )
 
-    expect(response.status).toBe(503)
-    expect(await response.json()).toMatchObject({ error: { code: "service_not_configured" } })
+    // 显式 BYOK 用的是学习者自己的密钥，不要求登录，也不会消耗服务端密钥。
+    expect(response.status).toBe(200)
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({
+      Authorization: "Bearer browser-secret",
+    })
   })
 
   it("keeps authenticated BYOK available when the shared limiter is unavailable", async () => {

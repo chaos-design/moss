@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { hasUsableSession, resolveSessionUser } from "@/lib/supabase/session"
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +21,10 @@ const networkFailure = {
 beforeEach(() => {
   mocks.getUser.mockReset()
   mocks.getSession.mockReset().mockResolvedValue({ data: { session: null } })
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 describe("resolveSessionUser", () => {
@@ -89,6 +93,25 @@ describe("hasUsableSession", () => {
   })
 
   it("falls back to the local cookie when the auth server is unreachable", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: networkFailure })
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "u1" } } } })
+
+    expect(await hasUsableSession(authClient())).toBe(true)
+    expect(mocks.getSession).toHaveBeenCalledTimes(1)
+  })
+
+  it("fails closed in production instead of trusting an unverified cookie", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: networkFailure })
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "u1" } } } })
+
+    expect(await hasUsableSession(authClient())).toBe(false)
+    expect(mocks.getSession).not.toHaveBeenCalled()
+  })
+
+  it("allows the cookie fallback in production only with an explicit opt-in", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("MOSS_ALLOW_UNVERIFIED_SESSION_FALLBACK", "true")
     mocks.getUser.mockResolvedValue({ data: { user: null }, error: networkFailure })
     mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "u1" } } } })
 

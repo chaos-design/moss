@@ -48,7 +48,7 @@ afterEach(() => {
 describe("ExpressionStudyWorkspace", () => {
   it("runs a flashcard round and records both progress and long-term memory on mastery", () => {
     const onProgress = vi.fn()
-    const onStudyMemory = vi.fn()
+    const onStudyMemory = vi.fn().mockReturnValue(true)
     render(
       <ExpressionStudyWorkspace
         items={[item]}
@@ -70,12 +70,38 @@ describe("ExpressionStudyWorkspace", () => {
       expect.objectContaining({ status: "mastered", incrementReviews: true }),
     )
     expect(onStudyMemory).toHaveBeenCalledWith(item)
-    // 即时反馈说明写入长期记忆与下次到期。
+    // 只有真正写入时才说「已写入长期记忆」并给出到期时间。
     expect(toastSuccess).toHaveBeenCalledWith(
-      expect.stringContaining("10 分钟后到期"),
-      expect.objectContaining({ description: expect.stringContaining("长期记忆") }),
+      "已记住",
+      expect.objectContaining({
+        description: expect.stringContaining("已写入长期记忆，约 10 分钟后到期"),
+      }),
     )
     expect(screen.getByText("这一组学完了")).toBeTruthy()
+  })
+
+  it("does not claim a new memory write when the item is already in long-term memory", () => {
+    render(
+      <ExpressionStudyWorkspace
+        items={[item]}
+        scope={{ kind: "filtered" }}
+        study={createEmptyExpressionStudyState()}
+        initialMode="flashcard"
+        onExit={vi.fn()}
+        onProgress={vi.fn()}
+        onStudyMemory={vi.fn().mockReturnValue(false)}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "揭示答案" }))
+    fireEvent.click(screen.getByRole("button", { name: "掌握了" }))
+
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "已记住",
+      expect.objectContaining({
+        description: expect.stringContaining("已在长期记忆中，到期后会出现在"),
+      }),
+    )
   })
 
   it("also writes long-term memory when the learner only marks practice", () => {

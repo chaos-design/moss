@@ -845,8 +845,8 @@ Supabase OAuth 和邮箱验证回调。读取 `code` 并交换 session，然后�
 
 函数使用 `auth.uid()` 作为所有者，通过原子 upsert 更新 `rate_limit_buckets`。
 `anon` 无执行权限，认证用户不能直接读取或修改底层表。RPC 调用失败时 HTTP API 返回
-`503 rate_limit_unavailable`；仅在服务端 `AI_*` 未配置且携带有效加密 BYOK 配置时，
-推理和翻译请求才回退到容量有界的单实例计数。
+`503 rate_limit_unavailable`；仅在携带有效加密 BYOK 配置（使用学习者自己的密钥，允许免登录）
+时，推理和翻译请求才回退到容量有界的单实例计数。
 
 跟读完成后先将声学评分写入本地学习记忆，再由快照同步。登录用户同时向
 `shadowing_attempts` 写入清晰度、连贯度、节奏、综合分和录音时长；`audio_path` 保持为空，

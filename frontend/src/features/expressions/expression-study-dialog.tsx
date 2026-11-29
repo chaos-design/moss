@@ -84,8 +84,8 @@ export function ExpressionStudyWorkspace({
   initialMode: ExpressionStudyMode
   onExit: () => void
   onProgress: (identity: string, update: ExpressionProgressUpdate) => void
-  /** 完成一条时同步写入长期记忆，使词库进度与间隔复习队列成为同一条链路。 */
-  onStudyMemory?: (item: ExpressionLibraryItem) => void
+  /** 完成一条时同步写入长期记忆，返回是否真正新建；重复学习不再谎报已写入。 */
+  onStudyMemory?: (item: ExpressionLibraryItem) => boolean
 }) {
   const [mode, setMode] = useState<ExpressionStudyMode>(initialMode)
   const [index, setIndex] = useState(0)
@@ -108,12 +108,13 @@ export function ExpressionStudyWorkspace({
 
   function complete(status: ExpressionProgressStatus) {
     onProgress(identity, { status, incrementReviews: true })
-    // 主动学习也是一次真实接触：写进长期记忆并排近期复习，避免「学了却不在复习队列」。
-    onStudyMemory?.(item)
-    // 即时反馈：明确告诉学习者这一条发生了什么、何时再回来，避免「点了没反应」的错觉。
-    // 「再练」和「掌握」都会写长期记忆并把首次复习排到约 10 分钟后，只是强度增量不同。
-    toast.success(status === "mastered" ? "已记住，约 10 分钟后到期" : "已记录，稍后再练一次", {
-      description: `“${item.phrase}”已写入长期记忆，可在「智能复习」页找回。`,
+    // 主动学习也是一次真实接触：首次写进长期记忆并排近期复习，避免「学了却不在复习队列」。
+    // 记账按身份幂等，重复学习不会再次写入，提示必须如实反映这一点。
+    const written = onStudyMemory?.(item) ?? false
+    toast.success(status === "mastered" ? "已记住" : "已记录本次练习", {
+      description: written
+        ? `“${item.phrase}”已写入长期记忆，约 10 分钟后到期，可在「智能复习」页找回。`
+        : `“${item.phrase}”已在长期记忆中，到期后会出现在「智能复习」页。`,
     })
     setStats((current) => ({
       mastered: current.mastered + (status === "mastered" ? 1 : 0),

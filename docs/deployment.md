@@ -312,11 +312,13 @@ pnpm db:test:remote
 - `resolveSessionUser()` 是**唯一的授权入口**，只接受联网验签的 `getUser()` 结果。服务端
   API 路由、语音回环鉴权、限流键与账户操作全部走这里；网络不可达或凭证无效时返回
   `null`，失败关闭。
-- `hasUsableSession()` 只用于 `/workspace` 守卫与登录页跳转的导航 UX。Node 侧连不上
-  Supabase Auth 时它可读本地 cookie，但 `getSession()` 在服务端不验签、cookie 里的 user
-  对象客户端可控，因此其结果**不代表身份**，不得用于任何授权或限流。
+- `hasUsableSession()` 只用于 `/workspace` 守卫与登录页跳转的导航 UX。生产构建默认失败关闭：
+  Node 侧连不上 Supabase Auth 时不读取本地 cookie，避免伪造会话穿过页面守卫。确需在出口
+  受限的自托管环境降级时，必须显式设置 `MOSS_ALLOW_UNVERIFIED_SESSION_FALLBACK=true`；
+  此时 `getSession()` 在服务端不验签、cookie 里的 user 对象客户端可控，其结果**不代表身份**，
+  不得用于任何授权或限流。开发环境默认允许该降级以便本地调试。
 
-因此页面守卫在降级路径下是提示性的，真正的数据边界是 PostgREST/RLS 和上述严格授权入口。
+因此页面守卫在显式降级路径下是提示性的，真正的数据边界是 PostgREST/RLS 和上述严格授权入口。
 部署方应确保 `pnpm db:test`（及远端 `db:test:remote`）在上线前通过，匿名访问被拒。
 
 准备两个仅用于验收且已确认邮箱的账户，并配置
@@ -382,7 +384,7 @@ Next.js 服务的内网出口。
 
 三个服务端变量共同构成浏览器自带模型的安全边界与账户删除审计：`AI_ALLOWED_BROWSER_MODEL_HOSTS`（生产 BYOK 主机白名单）、`MODEL_CONFIG_PRIVATE_KEY_BASE64`（BYOK 信封解密私钥）、`ACCOUNT_DELETION_AUDIT_SECRET`（删除审计指纹盐）。以下为每个变量的含义、格式、生成与轮换方法。
 
-**配置来源优先级**：推理配置默认取服务端 `AI_*` 环境变量（`AI_MODEL_SERVICES` / `AI_DEFAULT_MODEL_SERVICE` 优先，其次 `AI_API_KEY` + `AI_BASE_URL` + `AI_MODEL_NAME`）；只有服务端未配置时才回退到浏览器 BYOK 信封。鉴权与限流按实际使用的来源判定：服务端配置生效时，即使请求附带 BYOK 信封也仍需登录与共享限流。
+**配置来源优先级**：学习者显式提供的浏览器 BYOK 信封优先，因为实际使用的是他自己的密钥，未登录调用者不会消耗服务端密钥；没有 BYOK 时才取服务端 `AI_*` 环境变量（`AI_MODEL_SERVICES` / `AI_DEFAULT_MODEL_SERVICE` 优先，其次 `AI_API_KEY` + `AI_BASE_URL` + `AI_MODEL_NAME`）。鉴权与限流按实际使用的来源判定：BYOK 请求可不登录并按端点分桶，使用服务端密钥时必须登录。
 
 #### AI_ALLOWED_BROWSER_MODEL_HOSTS
 

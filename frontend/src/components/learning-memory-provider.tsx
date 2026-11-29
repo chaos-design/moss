@@ -67,7 +67,8 @@ type LearningMemoryContextValue = {
   forgetConversationTurn: (turnId: string) => void
   rateReview: (itemId: string, rating: RecallRating) => void
   recordShadowingAttempt: (input: ShadowingAttemptMemoryInput) => void
-  recordExpressionStudy: (input: ExpressionStudyMemoryInput) => void
+  /** 返回是否真正新建了长期记忆条目；重复学习返回 false。 */
+  recordExpressionStudy: (input: ExpressionStudyMemoryInput) => boolean
   recordRecallAttempt: (input: RecallAttemptMemoryInput) => void
   /** 地道表达库学习组织：收藏/分组/进度/筛选，随快照跨设备同步。 */
   toggleFavorite: (identity: string) => void
@@ -158,6 +159,8 @@ export function LearningMemoryProvider({ children }: { children: ReactNode }) {
   const clientRef = useRef<SupabaseClient | null>(null)
   const channelRef = useRef<RealtimeChannel | null>(null)
   const lastSyncedFingerprintRef = useRef("")
+  // 记账幂等与向量写入重试是两件事：这里只跟踪外部写入失败，下一次接触同一条时重投。
+  const failedVectorWritesRef = useRef<Set<string>>(new Set())
   const runCloudSyncRef = useRef<(candidate?: LearningMemoryState) => Promise<void>>(
     async () => {},
   )
@@ -492,9 +495,12 @@ export function LearningMemoryProvider({ children }: { children: ReactNode }) {
       return
     }
     void savePracticeMemoryDocument(memory).then((stored) => {
-      if (!stored) {
-        setSyncError("学习结果已保存在本机，长期向量记忆写入失败。")
+      if (stored) {
+        failedVectorWritesRef.current.delete(memory.sourceId)
+        return
       }
+      failedVectorWritesRef.current.add(memory.sourceId)
+      setSyncError("学习结果已保存在本机，长期向量记忆写入失败，下次学习该条时会重试。")
     })
   }, [])
 
@@ -604,34 +610,45 @@ export function LearningMemoryProvider({ children }: { children: ReactNode }) {
     setState(nextState)
   }, [])
 
-  const recordExpressionStudyAttempt = useCallback(
-    (input: ExpressionStudyMemoryInput) => {
-      const current = stateRef.current
-      const nextState = recordExpressionStudy(current, input)
-      // 按身份幂等命中：同一条表达已入记忆，跳过 setState 与向量写入。
-      if (nextState === current) {
-        return
-      }
-      const nextItem = nextState.items.find((item) => item.id === input.itemId)
-      stateRef.current = nextState
-      setState(nextState)
-      if (!nextItem) {
-        return
-      }
+  const writeExpressionVectorMemory = useCallback(
+    (item: LearningMemoryState["items"][number], input: ExpressionStudyMemoryInput) => {
       saveVectorMemory({
         sourceType: "expression",
-        sourceId: nextItem.id,
+        sourceId: item.id,
         sceneId: input.sceneCategory,
         sceneTitle: input.sceneTitle,
-        label: nextItem.label,
-        expression: nextItem.answer,
-        explanation: nextItem.explanation || input.explanation,
-        strength: nextItem.strength,
+        label: item.label,
+        expression: item.answer,
+        explanation: item.explanation || input.explanation,
+        strength: item.strength,
         libraryKind: input.libraryKind,
         example: input.example,
       })
     },
     [saveVectorMemory],
+  )
+
+  const recordExpressionStudyAttempt = useCallback(
+    (input: ExpressionStudyMemoryInput): boolean => {
+      const current = stateRef.current
+      const nextState = recordExpressionStudy(current, input)
+      // 记账按身份幂等，但外部写入失败后必须能恢复：下次接触同一条时重投向量写入。
+      const recorded = nextState !== current
+      const nextItem = nextState.items.find((item) => item.id === input.itemId)
+      if (recorded) {
+        stateRef.current = nextState
+        setState(nextState)
+      }
+      if (!nextItem) {
+        return false
+      }
+      if (recorded || failedVectorWritesRef.current.has(input.itemId)) {
+        writeExpressionVectorMemory(nextItem, input)
+      }
+      // 返回是否真正新建了长期记忆，供 UI 区分「已写入」与「原本就在记忆中」。
+      return recorded
+    },
+    [writeExpressionVectorMemory],
   )
 
   /**

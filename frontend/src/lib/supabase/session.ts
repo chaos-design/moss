@@ -73,6 +73,10 @@ export async function resolveSessionUser(supabase: SupabaseAuthClient): Promise<
  *
  * 注意：此处的 getSession() 结果未经验签，只用于决定是否重定向，不代表已认证身份；
  * 任何 API 授权、限流键与服务操作都必须使用 resolveSessionUser()。
+ *
+ * 该降级默认只在非生产环境生效。生产构建里「网络错误即信任 cookie」会让伪造会话穿过
+ * /workspace 守卫（数据 API 仍会 401，因此限于 UI 外壳）；确需在没有出口受限的认证服务
+ * 的自托管环境启用时，必须显式设置 MOSS_ALLOW_UNVERIFIED_SESSION_FALLBACK=true。
  */
 export async function hasUsableSession(supabase: SupabaseAuthClient): Promise<boolean> {
   const verified = await verifySession(supabase)
@@ -80,6 +84,12 @@ export async function hasUsableSession(supabase: SupabaseAuthClient): Promise<bo
     return true
   }
   if (verified.kind !== "network-error") {
+    return false
+  }
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.MOSS_ALLOW_UNVERIFIED_SESSION_FALLBACK !== "true"
+  ) {
     return false
   }
   try {

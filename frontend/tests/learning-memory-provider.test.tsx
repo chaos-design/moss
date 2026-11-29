@@ -58,6 +58,33 @@ function StudyProbe() {
   )
 }
 
+function ExpressionMemoryProbe() {
+  const { recordExpressionStudy, syncError, syncStatus } = useLearningMemory()
+  return (
+    <div>
+      <span data-testid="status">{syncStatus}</span>
+      <span data-testid="sync-error">{syncError}</span>
+      <button
+        type="button"
+        onClick={() =>
+          recordExpressionStudy({
+            itemId: "expression:rule-of-thumb",
+            sceneCategory: "work",
+            sceneTitle: "职场",
+            label: "rule of thumb",
+            phrase: "rule of thumb",
+            explanation: "经验法则",
+            example: "As a rule of thumb, keep it short.",
+            libraryKind: "idiom",
+          })
+        }
+      >
+        Study expression
+      </button>
+    </div>
+  )
+}
+
 function createSupabaseMock(snapshot: unknown) {
   let realtimeHandler: ((payload: { new: unknown }) => void) | null = null
   const channel = {
@@ -147,6 +174,43 @@ describe("LearningMemoryProvider cloud sync", () => {
     await waitFor(() => {
       expect(screen.getByTestId("goal").textContent).toBe("在海外独立生活")
     })
+  })
+
+  it("retries a failed vector write on the next contact with the same expression", async () => {
+    const supabase = createSupabaseMock(null)
+    mocks.getSupabaseBrowserClient.mockReturnValue(supabase.client)
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    render(
+      <LearningMemoryProvider>
+        <ExpressionMemoryProbe />
+      </LearningMemoryProvider>,
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId("status").textContent).not.toBe("connecting")
+    })
+
+    const study = screen.getByRole("button", { name: "Study expression" })
+    fireEvent.click(study)
+    await waitFor(() => {
+      expect(screen.getByTestId("sync-error").textContent).toContain("下次学习该条时会重试")
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // 第二次点击命中记账幂等，但必须补写第一次失败的向量文档。
+    fireEvent.click(study)
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    // 补写成功后不再重复投递。
+    fireEvent.click(study)
+    await act(async () => {})
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it("keeps local mode in explicit demo mode", async () => {
