@@ -1,4 +1,4 @@
-import type { AiProviderConfig } from "@/lib/ai-provider"
+import { type AiProviderConfig, getAiProviderConfig } from "@/lib/ai-provider"
 import { isValidModelEndpoint } from "@/lib/model-config"
 import type { ModelConfigEnvelope } from "@/lib/model-config-envelope"
 
@@ -114,4 +114,20 @@ export function toProviderConfig(modelConfig: BrowserModelConfig): AiProviderCon
     model: modelConfig.model,
     apiType: modelConfig.apiType,
   }
+}
+
+/**
+ * 推理配置的唯一解析入口：学习者显式提供的加密 BYOK 优先，因为实际使用的是他自己的
+ * 密钥，不会让未登录调用者消耗服务端密钥；只有没有客户端配置时才用服务端 AI_*。
+ * `usingClientConfig` 表示实际使用的来源，供鉴权与限流判定——「用谁的密钥」与
+ * 「要不要登录」由此保持一致，避免带了配置却仍走服务端密钥的绕过。
+ */
+export function resolveProviderConfig(clientModelConfig?: BrowserModelConfig): {
+  providerConfig: AiProviderConfig | null
+  usingClientConfig: boolean
+} {
+  if (clientModelConfig) {
+    return { providerConfig: toProviderConfig(clientModelConfig), usingClientConfig: true }
+  }
+  return { providerConfig: getAiProviderConfig(), usingClientConfig: false }
 }

@@ -70,6 +70,7 @@ function createSupabase(
         data: { user: userId ? { id: userId } : null },
         error: null,
       }),
+      getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
     },
     rpc,
   }
@@ -142,6 +143,32 @@ describe("/api/conversations", () => {
     expect(mocks.upsertConversationSession).toHaveBeenCalledWith(
       expect.objectContaining({ session, userId: "user-1" }),
     )
+  })
+
+  it("does not trust the unverified cookie session when Supabase Auth is unreachable", async () => {
+    // getSession() 在服务端不验签，cookie 里的 user 对象客户端可控。API 授权必须失败关闭；
+    // 仅导航 UX（hasUsableSession）可以读该 cookie 决定是否重定向。
+    const client = createSupabase("user-1")
+    client.auth.getUser = vi.fn().mockRejectedValue({
+      name: "AuthRetryableFetchError",
+      status: 0,
+      message: "fetch failed",
+    })
+    client.auth.getSession = vi.fn().mockResolvedValue({
+      data: { session: { user: { id: "user-1" } } },
+    })
+    mocks.getSupabaseServerClient.mockResolvedValue(client)
+
+    const response = await PUT(
+      new Request("https://moss.local/api/conversations", {
+        method: "PUT",
+        body: JSON.stringify(session),
+      }),
+    )
+
+    expect(response.status).toBe(401)
+    expect(client.auth.getSession).not.toHaveBeenCalled()
+    expect(mocks.upsertConversationSession).not.toHaveBeenCalled()
   })
 
   it("rejects malformed sessions before authentication", async () => {
