@@ -34,7 +34,7 @@ const irregularHeadForms: Record<string, readonly string[]> = {
   feel: ["felt"],
   fight: ["fought"],
   find: ["found"],
-  fly: ["flew", "flown"],
+  fly: ["flew", "flown", "flies"],
   get: ["got", "gotten"],
   give: ["gave", "given"],
   go: ["went", "gone"],
@@ -70,6 +70,7 @@ const irregularHeadForms: Record<string, readonly string[]> = {
   understand: ["understood"],
   wear: ["wore", "worn"],
   win: ["won"],
+  wrap: ["wrapped"],
   write: ["wrote", "written"],
 }
 
@@ -83,6 +84,8 @@ const reflexivePattern = "(?:myself|yourself|himself|herself|ourselves|themselve
 const subjectPronounPattern = "(?:you|we|I|they|he|she)"
 // play it by ear 里的 it 在例句里可能落到具体名词短语（play the afternoon by ear）。
 const itObjectPattern = "(?:it|the\\s+[A-Za-z][A-Za-z'’\\-]*(?:\\s+[A-Za-z][A-Za-z'’\\-]*)?)"
+// 比较从句里 can 常写成 could（bite off more than you could chew）。
+const modalPattern = "(?:can|could)"
 const inflectionSuffix = "(?:s|es|ed|d|ing)?"
 
 // 目标表达作谓语时，例句常把助动词和否定/完成副词一起算进这个表达：
@@ -223,9 +226,12 @@ function buildTailPattern(token: string) {
     return placeholderPattern
   }
   if (normalized === "something") {
-    // something 在例句里可能展开成两三个词（如 “the delivery window”），
-    // 允许最多两个词，但必须以单词边界收住。
-    return `${placeholderPattern}(?:\\s+${placeholderPattern})?`
+    // something 在例句里可能展开成三个词（如 “reliable public transport”），
+    // 允许最多三个词，但必须以单词边界收住。
+    return `${placeholderPattern}(?:\\s+${placeholderPattern}){0,2}`
+  }
+  if (normalized === "can" || normalized === "could") {
+    return modalPattern
   }
   if (normalized === "it") {
     return itObjectPattern
@@ -233,17 +239,11 @@ function buildTailPattern(token: string) {
   return escapeApostrophes(token)
 }
 
-function buildPatterns(phrase: string) {
-  const tokens = phrase.trim().split(/\s+/).filter(Boolean)
-  const head = tokens[0]
-  if (!head) {
-    return []
-  }
-  const tail = tokens.slice(1)
-  const tailPattern = tail
+function buildSequencePattern(tokens: readonly string[]) {
+  return tokens
     .map((token, index) => {
       const base = buildTailPattern(token)
-      const isLast = index === tail.length - 1
+      const isLast = index === tokens.length - 1
       const normalized = token.toLocaleLowerCase()
       const isPlaceholder =
         normalized === "someone" ||
@@ -255,6 +255,21 @@ function buildPatterns(phrase: string) {
         : base
     })
     .join(wordGap)
+}
+
+function isGenericPlaceholderToken(token: string) {
+  const normalized = token.toLocaleLowerCase()
+  return normalized === "someone" || normalized === "somebody" || normalized === "something"
+}
+
+function buildPatterns(phrase: string) {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean)
+  const head = tokens[0]
+  if (!head) {
+    return []
+  }
+  const tail = tokens.slice(1)
+  const tailPattern = buildSequencePattern(tail)
   const suffix = tailPattern ? `${wordGap}${tailPattern}` : ""
   const normalizedHead = head.toLocaleLowerCase()
   const headIsPlaceholder =
@@ -309,7 +324,18 @@ function buildPatterns(phrase: string) {
   // 少数例句会换掉动词（pay an arm and a leg），但固定部分仍然可辨认。
   // 只对至少三个词的尾部做兜底，避免 “it a day” 这类片段误伤普通句子。
   if (tail.length >= 3) {
-    patterns.push(new RegExp(`\\b${tailPattern}\\b`, "gi"))
+    if (isGenericPlaceholderToken(tail[0] ?? "")) {
+      // 占位词开头的尾部不能整段兜底：它会把占位词展开出的任意名词吞进去，
+      // 高亮出 “public transport for granted” 这类不构成目标表达的片段。
+      // 只保留占位词之后、以虚词开头且至少三个词的固定部分（on the back burner、
+      // to the table），这些片段本身是可辨认的表达，既不会误伤也不会丢掉例句高亮。
+      const anchorTokens = tail.slice(1)
+      if (anchorTokens.length >= 3 && functionWords.has(anchorTokens[0].toLocaleLowerCase())) {
+        patterns.push(new RegExp(`\\b${buildSequencePattern(anchorTokens)}\\b`, "gi"))
+      }
+    } else {
+      patterns.push(new RegExp(`\\b${tailPattern}\\b`, "gi"))
+    }
   }
   return patterns
 }

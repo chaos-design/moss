@@ -131,4 +131,49 @@ describe("expression highlight", () => {
       ),
     ).toEqual(["an arm and a leg"])
   })
+
+  it("does not highlight a misleading fragment from a placeholder-led tail", () => {
+    // something 展开成三个词时仍由头词锚定命中，而不是让尾部兜底吞掉错误片段。
+    expect(
+      highlightedText(
+        "Do not take reliable public transport for granted.",
+        "take something for granted",
+      ),
+    ).toEqual(["take reliable public transport for granted"])
+    // 头词缺失时只兜底占位词之后的固定片段，不把占位词展开出的“local knowledge”
+    // 当成目标表达的一部分。
+    expect(
+      highlightedText(
+        "She brings strong research skills and local knowledge to the table.",
+        "bring something to the table",
+      ),
+    ).toEqual(["to the table"])
+    expect(
+      highlightedText(
+        "The idea is on the back burner until next year.",
+        "put something on the back burner",
+      ),
+    ).toEqual(["on the back burner"])
+  })
+
+  it("matches modal variants in comparative clauses", () => {
+    expect(
+      highlightedText(
+        "I bit off more than I could chew by taking three courses this term.",
+        "bite off more than you can chew",
+      ),
+    ).toEqual(["bit off more than I could chew"])
+  })
+
+  it("matches third-person and past-tense heads that previously fell back to a fragment", () => {
+    expect(
+      highlightedText("He flies off the handle over small delays.", "fly off the handle"),
+    ).toEqual(["flies off the handle"])
+    expect(
+      highlightedText(
+        "After two reads, she finally wrapped her head around the proof.",
+        "wrap my head around",
+      ),
+    ).toEqual(["wrapped her head around"])
+  })
 })

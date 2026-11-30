@@ -1342,3 +1342,20 @@ marquee 流畅度均待人工验证（本机无浏览器/麦克风环境）。�
   进程间通信问题，非用例失败），`pnpm typecheck`/`pnpm lint`（2 条既有 warning）/`pnpm build` 通过。
 - 文档：`docs/api.md`（对话、表达生成、限流回退）、`docs/architecture.md`、
   `docs/deployment.md` BYOK 章节、`docs/detailed-design.md` 同步配置来源优先级。
+
+## 2026-11-30 PR #9 复审补充：例句高亮尾部兜底收窄
+
+- `frontend/src/lib/expression-highlight.ts`：以泛指占位词（someone / somebody / something）开头的
+  尾部不再整段兜底——头词缺失时它会把占位词展开出的任意名词吞进去，高亮出
+  `public transport for granted`、`local knowledge to the table` 这类不构成目标表达的片段。
+  现在只保留占位词之后、以虚词开头且至少三个词的固定片段作兜底（`on the back burner`、
+  `to the table`）；动词换词的既有行为（`cost → paid an arm and a leg`）不变。
+- `something` 由最多两个词放宽到最多三个词，使 `take reliable public transport for granted`
+  由头词锚定命中；`can` 兼容比较从句的 `could`；`fly` 补第三人称 `flies`、`wrap` 补过去式
+  `wrapped`，消除由头词变体缺失触发的 `off the handle` / `her head around` 片段高亮。
+- 全库例句扫描（270 条精讲词条的主例句 + 拓展例句共 810 例）：全部命中高亮，无错误语块片段。
+- 回归用例（`expression-highlight.test.ts` 新增 3 例）：断言错误片段不再出现、三词展开由头词命中、
+  `could` / `flies` / `wrapped` 变体命中；`expression-highlight` 与 `expression-library` 两套件
+  17 例全部通过。`pnpm lint` 退出码 0（2 条既有 `noNonNullAssertion` warning）、`pnpm typecheck`、
+  `pnpm build` 通过。本机两次 `pnpm check` 均在 600 秒上限被终止（与前文记录的主机限制一致），
+  改用 `--testTimeout=40000` 的前端全量用例单独复核：107 文件 / 914 用例全部通过。
