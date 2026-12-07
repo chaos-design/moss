@@ -401,6 +401,33 @@ describe("ExpressionLibraryWorkspace", () => {
     )
   })
 
+  it("fills edit fields from AI generation for an imported expression", async () => {
+    window.localStorage.setItem(
+      "moss:expression-library:v1:user-1",
+      JSON.stringify({ version: 1, items: [importedExpression] }),
+    )
+    render(<ExpressionLibraryWorkspace />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(await screen.findByRole("button", { name: "编辑 custom imported phrase" }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "AI 补全字段" }))
+    })
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/expressions/generate",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    )
+    const meaning = screen.getByRole("textbox", { name: "中文含义" }) as HTMLInputElement
+    expect(meaning.value).toBe(generatedImportItem.meaning)
+    expect((screen.getByRole("textbox", { name: "英文例句" }) as HTMLTextAreaElement).value).toBe(
+      generatedImportItem.example,
+    )
+    expect(screen.getByText(/已填入 AI 生成内容/)).toBeTruthy()
+  })
+
   it("confirms deletion of a user-imported expression", async () => {
     window.localStorage.setItem(
       "moss:expression-library:v1:user-1",
@@ -422,56 +449,6 @@ describe("ExpressionLibraryWorkspace", () => {
       "/api/expressions?clientId=item-1",
       expect.objectContaining({ method: "DELETE" }),
     )
-  })
-
-  it("batch-fills missing example translations for imported items", async () => {
-    window.localStorage.setItem(
-      "moss:expression-library:v1:user-1",
-      JSON.stringify({ version: 1, items: [importedExpression] }),
-    )
-    fetchMock.mockImplementation((input, init: RequestInit | undefined) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.href
-            : (input as Request).url
-      const method = init?.method ?? "GET"
-      if (url.includes("/api/expressions/translate") && method === "POST") {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({ data: { translations: ["这是自定义导入例句的译文。"] } }),
-          ),
-        )
-      }
-      if (url.includes("/api/expressions") && method === "GET") {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              data: { cloudAvailable: true, items: [], nextCursor: null, userId: "user-1" },
-            }),
-          ),
-        )
-      }
-      return Promise.resolve(new Response(JSON.stringify({ data: { stored: true } })))
-    })
-    render(<ExpressionLibraryWorkspace />)
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /批量补译文/ })).toBeTruthy(),
-    )
-
-    fireEvent.click(screen.getByRole("button", { name: /批量补译文/ }))
-
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/api/expressions/translate",
-        expect.objectContaining({ method: "POST" }),
-      ),
-    )
-    const stored = JSON.parse(
-      window.localStorage.getItem("moss:expression-library:v1:user-1") ?? "{}",
-    ) as { items: Array<{ exampleTranslation?: string }> }
-    expect(stored.items[0]?.exampleTranslation).toBe("这是自定义导入例句的译文。")
   })
 
   it("sends an expression into long-term memory without cloud expression writes", async () => {
