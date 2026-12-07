@@ -180,7 +180,7 @@ export function ExpressionStudyPanel({
               开始学习
               <ChevronDownIcon data-icon="inline-end" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-56">
+            <DropdownMenuContent align="end" className="min-w-56 max-h-72">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>快速开始</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => start({ kind: "filtered" }, "flashcard")}>
