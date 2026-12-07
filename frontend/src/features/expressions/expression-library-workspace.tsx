@@ -6,6 +6,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   FolderInputIcon,
+  LanguagesIcon,
   LoaderCircleIcon,
   PencilIcon,
   SearchIcon,
@@ -59,6 +60,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ExpressionEditDialog } from "@/features/expressions/expression-edit-dialog"
 import { ExpressionImportDialog } from "@/features/expressions/expression-import-dialog"
 import { ExpressionStudyPanel } from "@/features/expressions/expression-study-panel"
+import { requestExampleTranslations } from "@/features/expressions/expression-translation-client"
 import { useExpressionLibrarySource } from "@/features/expressions/use-expression-library-source"
 import { getLocalOnlySuffix } from "@/lib/auth-status"
 import type { SceneCategory } from "@/lib/demo-data"
@@ -86,6 +88,10 @@ import {
   getRecommendedGroupId,
 } from "@/lib/expression-recommendations"
 import type { ExpressionStudyMode, ExpressionStudyScope } from "@/lib/expression-study"
+import {
+  expressionTranslationBatchLimit,
+  findImportedItemsMissingExampleTranslation,
+} from "@/lib/expression-translation"
 import {
   createExpressionMemoryItemId,
   type ExpressionFilters,
@@ -135,6 +141,7 @@ export function ExpressionLibraryWorkspace() {
   const [editingItem, setEditingItem] = useState<ExpressionLibraryItem | null>(null)
   const [deletingItem, setDeletingItem] = useState<ExpressionLibraryItem | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [fillingTranslations, setFillingTranslations] = useState(false)
   const restoredFilters = useRef(false)
   const loadMoreRef = useRef<HTMLDivElement>(null)
 
@@ -154,6 +161,11 @@ export function ExpressionLibraryWorkspace() {
     progressByIdentity,
     studiedIds,
   } = useExpressionLibrarySource({ query, categories, source })
+
+  const missingTranslationCount = useMemo(
+    () => findImportedItemsMissingExampleTranslation(importedItems).length,
+    [importedItems],
+  )
 
   // Provider 从 localStorage/云端 hydrate 后才有真正保存过的筛选条件；只恢复一次，
   // 避免后续每次筛选写回都把当前输入重新灌回输入框。
@@ -394,6 +406,65 @@ export function ExpressionLibraryWorkspace() {
     return true
   }
 
+  async function handleFillTranslations() {
+    const targets = findImportedItemsMissingExampleTranslation(importedItems)
+    if (targets.length === 0 || fillingTranslations) {
+      return
+    }
+    setFillingTranslations(true)
+    let nextImported = importedItems
+    let succeeded = 0
+    let cloudWritten = 0
+    try {
+      for (let index = 0; index < targets.length; index += expressionTranslationBatchLimit) {
+        const batch = targets.slice(index, index + expressionTranslationBatchLimit)
+        const translations = await requestExampleTranslations(batch.map((item) => item.example))
+        // 译文按批内顺序回填，只补 exampleTranslation，保留其余字段不动。
+        const updated = batch.map((item, position) => {
+          const translation = translations[position]?.trim()
+          if (!translation) {
+            return item
+          }
+          succeeded += 1
+          return {
+            ...item,
+            exampleTranslation: translation,
+            updatedAt: new Date().toISOString(),
+          }
+        })
+        nextImported = mergeImportedExpressionItems(updated, nextImported)
+        setImportedItems(nextImported)
+        try {
+          saveLocalExpressionItems(window.localStorage, storageScope, nextImported)
+        } catch {
+          toast.error("已补译文，但本机缓存空间不足，离线时可能看不到更新。")
+        }
+        try {
+          const stored = await saveCloudExpressionItems(updated)
+          if (stored) {
+            cloudWritten += updated.length
+          } else {
+            setCloudAvailable(false)
+          }
+        } catch (error) {
+          setCloudAvailable(false)
+          toast.error(
+            error instanceof Error ? error.message : "补译文已保存本机，云端同步失败。",
+          )
+        }
+      }
+      toast.success(
+        cloudWritten > 0
+          ? `已为 ${succeeded} 条表达补全文例译文并同步到数据库。`
+          : `已为 ${succeeded} 条表达补全文例译文${localOnlySuffix}。`,
+      )
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "补译文失败，请稍后重试。")
+    } finally {
+      setFillingTranslations(false)
+    }
+  }
+
   async function handleDelete() {
     if (!deletingItem || deleting) {
       return
@@ -534,6 +605,32 @@ export function ExpressionLibraryWorkspace() {
             existingByPhrase={existingByPhrase}
             onImport={handleImport}
           />
+          {missingTranslationCount > 0 ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={fillingTranslations}
+                    onClick={() => void handleFillTranslations()}
+                  >
+                    {fillingTranslations ? (
+                      <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                    ) : (
+                      <LanguagesIcon data-icon="inline-start" />
+                    )}
+                    {fillingTranslations
+                      ? "正在补译文"
+                      : `批量补译文 ${missingTranslationCount}`}
+                  </Button>
+                }
+              />
+              <TooltipContent>
+                为缺译文的外部导入条目批量补全文例译文，保留其余字段。
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
         </div>
       </section>
 

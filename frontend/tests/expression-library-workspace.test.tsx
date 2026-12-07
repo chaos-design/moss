@@ -424,6 +424,56 @@ describe("ExpressionLibraryWorkspace", () => {
     )
   })
 
+  it("batch-fills missing example translations for imported items", async () => {
+    window.localStorage.setItem(
+      "moss:expression-library:v1:user-1",
+      JSON.stringify({ version: 1, items: [importedExpression] }),
+    )
+    fetchMock.mockImplementation((input, init: RequestInit | undefined) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : (input as Request).url
+      const method = init?.method ?? "GET"
+      if (url.includes("/api/expressions/translate") && method === "POST") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ data: { translations: ["这是自定义导入例句的译文。"] } }),
+          ),
+        )
+      }
+      if (url.includes("/api/expressions") && method === "GET") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: { cloudAvailable: true, items: [], nextCursor: null, userId: "user-1" },
+            }),
+          ),
+        )
+      }
+      return Promise.resolve(new Response(JSON.stringify({ data: { stored: true } })))
+    })
+    render(<ExpressionLibraryWorkspace />)
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /批量补译文/ })).toBeTruthy(),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /批量补译文/ }))
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/expressions/translate",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    )
+    const stored = JSON.parse(
+      window.localStorage.getItem("moss:expression-library:v1:user-1") ?? "{}",
+    ) as { items: Array<{ exampleTranslation?: string }> }
+    expect(stored.items[0]?.exampleTranslation).toBe("这是自定义导入例句的译文。")
+  })
+
   it("sends an expression into long-term memory without cloud expression writes", async () => {
     render(<ExpressionLibraryWorkspace />)
     fireEvent.change(screen.getByRole("textbox", { name: "搜索地道表达" }), {
