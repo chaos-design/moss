@@ -1,9 +1,13 @@
 "use client"
 
-import { ClipboardIcon, GlobeIcon, LoaderCircleIcon, XIcon } from "lucide-react"
-import { useRouter } from "next/navigation"
+import {
+  BracesIcon,
+  FileSpreadsheetIcon,
+  FileUpIcon,
+  LoaderCircleIcon,
+  SparklesIcon,
+} from "lucide-react"
 import { useMemo, useState } from "react"
-import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -14,63 +18,145 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { splitIntoParagraphs } from "@/lib/reading-import"
+import { requestGeneratedReadingArticle } from "@/lib/reading-client"
+import { parseReadingImport, splitIntoParagraphs } from "@/lib/reading-import"
+import type { ReadingArticle } from "@/lib/reading-types"
+
+type ImportMode = "file" | "json" | "ai"
+
+const levels = ["A1", "A2", "B1", "B2", "C1", "C2"]
+const categories = ["生活", "职场", "旅行", "校园", "社交", "健康", "通用"]
 
 /**
- * 语篇快速导入（issue #12 第 3.6 节）：粘贴文本 / 来源 URL 两个 Tab。
- * 输入后本地先切分段落，显示标题、段落数、预估时长，确认后生成 clientId
- * 并写入阅读状态；未登录仅本地可用，登录后异步同步到云端表。
- * 首期 URL 只解析标题与正文文本，不抓取付费或需登录内容。
+ * 语篇导入面板：上传文本、JSON/CSV 批量预检、AI 生成三种方式。
+ * 所有方式都先预检并展示摘要，确认后才写入；草稿不会被当成已导入。
  */
 export function ReadingImportPanel({
   open,
   onOpenChange,
-  onImported,
+  onImport,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onImported: (clientId: string) => void
+  onImport: (articles: ReadingArticle[]) => Promise<boolean>
 }) {
-  const router = useRouter()
-  const [tab, setTab] = useState<"paste" | "url">("paste")
-  const [text, setText] = useState("")
-  const [url, setUrl] = useState("")
-  const [title, setTitle] = useState("")
-  const [processing, setProcessing] = useState(false)
+  const [mode, setMode] = useState<ImportMode>("file")
+  const [fileArticle, setFileArticle] = useState<ReadingArticle | null>(null)
+  const [fileName, setFileName] = useState("")
+  const [jsonContent, setJsonContent] = useState("")
+  const [topic, setTopic] = useState("")
+  const [level, setLevel] = useState("B1")
+  const [category, setCategory] = useState("生活")
+  const [generated, setGenerated] = useState<ReadingArticle | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
 
-  const preview = useMemo(() => splitIntoParagraphs(text), [text])
+  const batchPreview = useMemo(
+    () => (jsonContent.trim() ? parseReadingImport(jsonContent, fileName) : null),
+    [jsonContent, fileName],
+  )
 
-  function close() {
-    onOpenChange(false)
-    setText("")
-    setUrl("")
-    setTitle("")
+  const pendingArticles: ReadingArticle[] =
+    mode === "file"
+      ? fileArticle
+        ? [fileArticle]
+        : []
+      : mode === "json"
+        ? (batchPreview?.items ?? [])
+        : generated
+          ? [generated]
+          : []
+
+  function reset() {
+    setMode("file")
+    setFileArticle(null)
+    setFileName("")
+    setJsonContent("")
+    setTopic("")
+    setLevel("B1")
+    setCategory("生活")
+    setGenerated(null)
+    setError("")
   }
 
-  async function confirm() {
-    if (tab === "paste" && preview.paragraphs.length === 0) {
-      toast.error("请先粘贴正文文本。")
+  async function handleFile(file: File | undefined) {
+    setError("")
+    setFileArticle(null)
+    setFileName("")
+    if (!file) {
       return
     }
-    if (tab === "url" && !url.trim()) {
-      toast.error("请先填写来源 URL。")
+    if (file.size > 3_000_000) {
+      setError("文件不能超过 3 MB。")
       return
     }
-    setProcessing(true)
+    setFileName(file.name)
+    const text = await file.text()
+    if (file.name.toLowerCase().endsWith(".json")) {
+      const result = parseReadingImport(text, file.name)
+      if (result.issues.length > 0) {
+        setError(result.issues[0].message)
+        return
+      }
+      setFileArticle(result.items[0] ?? null)
+      return
+    }
+    const preview = splitIntoParagraphs(text)
+    if (preview.paragraphs.length === 0) {
+      setError("文件里没有可解析的正文段落。")
+      return
+    }
+    setFileArticle({
+      articleKey: `imported-${Date.now()}`,
+      title: file.name.replace(/\.[^.]+$/, ""),
+      source: "imported",
+      cefrLevel: "B1",
+      category: "通用",
+      tags: ["文件导入"],
+      paragraphs: preview.paragraphs,
+      estimatedMinutes: preview.estimatedMinutes,
+    })
+  }
+
+  async function handleGenerate() {
+    if (!topic.trim()) {
+      setError("请先输入语篇主题。")
+      return
+    }
+    setBusy(true)
+    setError("")
     try {
-      const clientId = `imported-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-      onImported(clientId)
-      toast.success(
-        tab === "paste"
-          ? "已把语篇加入本地阅读列表（未登录仅本机可用）。"
-          : "已登记来源 URL，正文将在可抓取后解析（首期仅本地）。",
-      )
-      close()
-      router.push(`/workspace/reading/${clientId}`)
+      setGenerated(await requestGeneratedReadingArticle({ topic, cefrLevel: level, category }))
+    } catch (err) {
+      setGenerated(null)
+      setError(err instanceof Error ? err.message : "语篇生成失败，请稍后重试。")
     } finally {
-      setProcessing(false)
+      setBusy(false)
+    }
+  }
+
+  async function handleConfirm() {
+    if (pendingArticles.length === 0 || busy) {
+      return
+    }
+    setBusy(true)
+    try {
+      if (await onImport(pendingArticles)) {
+        onOpenChange(false)
+        reset()
+      }
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -78,82 +164,184 @@ export function ReadingImportPanel({
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!processing) {
+        if (!busy) {
           onOpenChange(nextOpen)
           if (!nextOpen) {
-            close()
+            reset()
           }
         }
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>快速导入语篇</DialogTitle>
+          <DialogTitle>导入语篇</DialogTitle>
           <DialogDescription>
-            粘贴正文或填来源 URL，本地切分段落后即可开始阅读。
+            上传文本、批量导入结构化数据，或用 AI 生成语篇。
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={(value) => setTab(value as "paste" | "url")}>
-          <TabsList className="w-full">
-            <TabsTrigger value="paste" className="flex-1">
-              <ClipboardIcon data-icon="inline-start" />
-              粘贴文本
+        <Tabs value={mode} onValueChange={(value) => setMode(value as ImportMode)}>
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="file">
+              <FileUpIcon data-icon="inline-start" />
+              上传文件
             </TabsTrigger>
-            <TabsTrigger value="url" className="flex-1">
-              <GlobeIcon data-icon="inline-start" />
-              来源 URL
+            <TabsTrigger value="json">
+              <BracesIcon data-icon="inline-start" />
+              JSON / CSV
+            </TabsTrigger>
+            <TabsTrigger value="ai">
+              <SparklesIcon data-icon="inline-start" />
+              AI 生成
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="paste" className="mt-4">
-            <Textarea
-              rows={6}
-              placeholder="把英文（或中英对照）正文粘到这里，段落之间空一行。"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
-            {title ? <p className="mt-2 text-xs text-muted-foreground">标题：{title}</p> : null}
-          </TabsContent>
-
-          <TabsContent value="url" className="mt-4 flex flex-col gap-3">
+          <TabsContent value="file" className="mt-4 flex flex-col gap-3">
             <Input
-              placeholder="https://example.com/article"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-            />
-            <Input
-              placeholder="标题（可选）"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              type="file"
+              accept=".txt,.md,.json,text/plain,application/json"
+              aria-label="选择语篇文件"
+              disabled={busy}
+              onChange={(event) => void handleFile(event.target.files?.[0])}
             />
             <p className="text-xs text-muted-foreground">
-              首期只解析标题与正文文本，不抓取付费或需登录的内容。
+              支持 .txt / .md 正文与 .json 语篇，单文件最大 3 MB。
             </p>
+            {fileArticle ? <Preview article={fileArticle} /> : null}
+          </TabsContent>
+
+          <TabsContent value="json" className="mt-4 flex flex-col gap-3">
+            <Textarea
+              rows={8}
+              value={jsonContent}
+              onChange={(event) => setJsonContent(event.target.value)}
+              placeholder='[{ "articleKey": "my-article", "title": "My article", "cefrLevel": "B1", "category": "生活", "tags": [], "paragraphs": [...] }]'
+            />
+            {batchPreview ? (
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span>有效 {batchPreview.items.length} 篇</span>
+                <span>问题 {batchPreview.issues.length} 条</span>
+              </div>
+            ) : null}
+            {batchPreview?.issues.length ? (
+              <div className="max-h-24 overflow-y-auto rounded-lg border border-destructive/40 px-3 py-2 text-xs text-destructive">
+                {batchPreview.issues.slice(0, 10).map((issue, index) => (
+                  <p key={index}>
+                    第 {issue.row} 条：{issue.message}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </TabsContent>
+
+          <TabsContent value="ai" className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Input
+                placeholder="主题，例如：在咖啡店点单"
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+              />
+            </div>
+            <Select
+              value={level}
+              onValueChange={(value) => setLevel(value ?? "B1")}
+              items={levels.map((value) => ({ value, label: value }))}
+            >
+              <SelectTrigger aria-label="选择等级">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {levels.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Select
+              value={category}
+              onValueChange={(value) => setCategory(value ?? "生活")}
+              items={categories.map((value) => ({ value, label: value }))}
+            >
+              <SelectTrigger aria-label="选择场景">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {categories.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <div className="sm:col-span-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleGenerate()}
+                disabled={busy}
+              >
+                {busy ? (
+                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <SparklesIcon data-icon="inline-start" />
+                )}
+                生成语篇
+              </Button>
+            </div>
+            {generated ? (
+              <div className="sm:col-span-2">
+                <Preview article={generated} />
+              </div>
+            ) : null}
           </TabsContent>
         </Tabs>
 
-        {tab === "paste" && preview.paragraphs.length > 0 ? (
-          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-            <span>已切分 {preview.paragraphs.length} 段</span>
-            <span>约 {Math.max(1, Math.round(preview.estimatedMinutes))} 分钟</span>
-          </div>
+        {error ? (
+          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-600">
+            {error}
+          </p>
         ) : null}
 
         <DialogFooter className="gap-2">
-          <Button type="button" variant="outline" onClick={close}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
             取消
           </Button>
-          <Button type="button" onClick={() => void confirm()} disabled={processing}>
-            {processing ? (
+          <Button
+            type="button"
+            onClick={() => void handleConfirm()}
+            disabled={pendingArticles.length === 0 || busy}
+          >
+            {busy ? (
               <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
             ) : (
-              <XIcon data-icon="inline-start" />
+              <FileSpreadsheetIcon data-icon="inline-start" />
             )}
-            开始阅读
+            确认导入 {pendingArticles.length > 0 ? pendingArticles.length : ""}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function Preview({ article }: { article: ReadingArticle }) {
+  return (
+    <div className="rounded-lg border px-3 py-2 text-xs">
+      <p className="font-medium">{article.title}</p>
+      <p className="mt-1 text-muted-foreground">
+        {article.cefrLevel} · {article.category} · {article.paragraphs.length} 段 · 约{" "}
+        {article.estimatedMinutes} 分钟
+      </p>
+    </div>
   )
 }

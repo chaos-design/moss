@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useAuth } from "@/components/auth-provider"
+import { loadCloudReadingProgress, saveCloudReadingProgress } from "@/lib/reading-client"
 import {
   getReadingStorageKey,
   loadReadingProgress,
@@ -16,19 +17,45 @@ import {
 import type { ReadingProgress } from "@/lib/reading-types"
 
 /**
- * 阅读进度本地优先 hook。登录用户按 user id 分 key，匿名共享默认 key；
- * 云同步由学习记忆 provider 独立负责，阅读状态本身只落本地（版本化 key）。
+ * 阅读进度本地优先 hook。先写本机再异步同步云端；云同步失败不回滚。
+ * 登录用户按 user id 分 key，匿名共享默认 key。
  */
 export function useReadingState(articleKey: string) {
   const { user } = useAuth()
   const userId = user?.id
   const [progress, setProgress] = useState<ReadingProgress | null>(null)
+  const hydratedRef = useRef(false)
 
   useEffect(() => {
     if (typeof window === "undefined") {
       return
     }
+    hydratedRef.current = false
     setProgress(loadReadingProgress(window.localStorage, articleKey, userId))
+    if (userId) {
+      const controller = new AbortController()
+      void loadCloudReadingProgress(controller.signal)
+        .then((cloud) => {
+          const remote = cloud.progress[articleKey]
+          if (remote) {
+            const local = loadReadingProgress(window.localStorage, articleKey, userId)
+            const merged: ReadingProgress =
+              typeof remote.updatedAt === "string" && local.updatedAt > remote.updatedAt
+                ? local
+                : { ...remote, articleKey }
+            setProgress(merged)
+            saveReadingProgress(window.localStorage, merged, userId)
+          }
+        })
+        .catch(() => {
+          // 云端失败保持本机真相。
+        })
+        .finally(() => {
+          hydratedRef.current = true
+        })
+      return () => controller.abort()
+    }
+    hydratedRef.current = true
   }, [articleKey, userId])
 
   const commit = useCallback(
@@ -38,8 +65,13 @@ export function useReadingState(articleKey: string) {
         try {
           saveReadingProgress(window.localStorage, next, userId)
         } catch {
-          // 本地存储满等异常不影响阅读体验，下一次进入会重新读默认进度。
+          // 本地存储满等异常不影响阅读体验。
         }
+      }
+      if (userId) {
+        window.setTimeout(() => {
+          void saveCloudReadingProgress(next).catch(() => undefined)
+        }, 800)
       }
     },
     [userId],

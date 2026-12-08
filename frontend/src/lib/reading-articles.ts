@@ -232,6 +232,8 @@ export const readingArticles: readonly ReadingArticle[] = [
   ),
 ]
 
+export const builtInReadingArticles = readingArticles
+
 export function getReadingArticle(articleKey: string): ReadingArticle | undefined {
   return readingArticles.find((article) => article.articleKey === articleKey)
 }
