@@ -151,6 +151,17 @@
   }
 }
 
+/* 例句目标表达高亮：完全复刻参考样式——主题蓝文字加粗，右侧衬一段浅蓝渐变底，
+   左 65% 透明、右 35% rgba(59,130,246,0.22)，圆角 2px、左右各 1px 内边距。
+   浅色/深色主题共用固定色，不复用默认 mark 黄底。 */
+.expression-hl {
+  color: rgb(29, 78, 216);
+  font-weight: 700;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0) 65%, rgba(59, 130, 246, 0.22) 65%);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
 .scene-preview-scrollbar::-webkit-scrollbar {
   height: 6px;
 }
