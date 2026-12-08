@@ -84,6 +84,9 @@
   --sidebar-border: oklch(0.88 0.016 78);
   --sidebar-ring: oklch(0.58 0.19 30);
   --success: oklch(0.56 0.12 170);
+  --expression-hl-foreground: rgb(29, 78, 216);
+  --expression-hl-background: color-mix(in srgb, rgb(59, 130, 246) 14%, transparent);
+  --expression-hl-border: color-mix(in srgb, rgb(59, 130, 246) 24%, transparent);
   color-scheme: light;
 }
 
@@ -120,6 +123,9 @@
   --sidebar-border: oklch(0.32 0.014 62);
   --sidebar-ring: oklch(0.68 0.17 32);
   --success: oklch(0.72 0.11 170);
+  --expression-hl-foreground: rgb(147, 197, 253);
+  --expression-hl-background: color-mix(in srgb, rgb(59, 130, 246) 24%, transparent);
+  --expression-hl-border: color-mix(in srgb, rgb(59, 130, 246) 32%, transparent);
   color-scheme: dark;
 }
 
@@ -151,15 +157,17 @@
   }
 }
 
-/* 例句目标表达高亮：整段表达统一衬一层浅蓝圆角底，主题蓝文字加粗。
-   用实心底色而非右侧渐变——多词表达（hedge bets）也要整段包进同一个盒里，
-   避免渐变把左半截词漏掉。浅/深主题共用固定色，不复用默认 mark 黄底。 */
+/* 例句目标表达高亮：整段表达统一衬一层浅蓝圆角盒 + 细描边，主题蓝文字加粗。
+   浅/深主题用 --expression-hl-* 变量切换配色，深色下文字提亮、底色降饱和，
+   不刺眼。多词表达（hedge bets）整段包进同一个盒，避免漏掉左半截词。 */
 .expression-hl {
-  color: rgb(29, 78, 216);
+  color: var(--expression-hl-foreground);
+  background: var(--expression-hl-background);
+  border: 1px solid var(--expression-hl-border);
+  box-shadow: 0 1px 2px rgb(59 130 246 / 0.12);
   font-weight: 700;
-  background: #cee1fb;
-  border-radius: 4px;
-  padding: 1px 4px;
+  border-radius: 6px;
+  padding: 1px 5px;
 }
 
 .scene-preview-scrollbar::-webkit-scrollbar {

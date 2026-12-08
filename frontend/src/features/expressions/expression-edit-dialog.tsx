@@ -174,27 +174,6 @@ export function ExpressionEditDialog({
           <DialogDescription>
             可让 AI 按英文表达补全字段，也可手动修改；保存后先写入本机，再同步云端。
           </DialogDescription>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={generating || saving}
-              onClick={() => void handleGenerate()}
-            >
-              {generating ? (
-                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-              ) : (
-                <SparklesIcon data-icon="inline-start" />
-              )}
-              {generating ? "正在补全" : "AI 补全字段"}
-            </Button>
-            {generationMessage ? (
-              <span className="text-xs text-muted-foreground" role="status">
-                {generationMessage}
-              </span>
-            ) : null}
-          </div>
         </DialogHeader>
 
         <form
@@ -379,17 +358,40 @@ export function ExpressionEditDialog({
           </FieldGroup>
 
           <DialogFooter className="m-0 mt-4">
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-              取消
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? (
-                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-              ) : (
-                <SaveIcon data-icon="inline-start" />
-              )}
-              {saving ? "正在保存" : "保存修改"}
-            </Button>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={generating || saving}
+                onClick={() => void handleGenerate()}
+              >
+                {generating ? (
+                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <SparklesIcon data-icon="inline-start" />
+                )}
+                {generating ? "正在补全" : "AI 补全字段"}
+              </Button>
+              {generationMessage ? (
+                <span className="text-xs text-muted-foreground" role="status">
+                  {generationMessage}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+                取消
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? (
+                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <SaveIcon data-icon="inline-start" />
+                )}
+                {saving ? "正在保存" : "保存修改"}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

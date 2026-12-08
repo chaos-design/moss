@@ -278,6 +278,28 @@ describe("login form", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull()
   })
 
+  it("confirms the consent dialog with the Enter key", async () => {
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { session: { user: { id: "u1" } } },
+      error: null,
+    })
+    render(<LoginForm nextPath="/workspace" />)
+    fillCredentials()
+
+    fireEvent.click(screen.getByRole("button", { name: "进入学习空间" }))
+    const dialog = screen.getByRole("alertdialog")
+    expect(dialog).toBeTruthy()
+    expect(mocks.signInWithPassword).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(dialog, { key: "Enter" })
+
+    await waitFor(() => {
+      expect(mocks.replace).toHaveBeenCalledWith("/workspace")
+    })
+    expect(isConsentChecked()).toBe(true)
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+  })
+
   it("opens the consent dialog before Google login and continues after confirming", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED", "true")
     mocks.signInWithOAuth.mockResolvedValue({ error: null })
