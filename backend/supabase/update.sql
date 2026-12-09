@@ -327,17 +327,32 @@ create table if not exists public.reading_user_articles (
   user_id uuid not null references auth.users(id) on delete cascade,
   client_id text not null check (char_length(client_id) between 1 and 160),
   title text not null check (char_length(title) between 1 and 200),
-  source text not null default 'imported' check (source in ('builtin', 'imported')),
+  source text not null default 'imported' check (source in ('builtin', 'imported', 'external')),
   cefr_level text not null check (cefr_level in ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
   category text not null check (char_length(category) between 1 and 40),
   tags jsonb not null default '[]'::jsonb check (jsonb_typeof(tags) = 'array'),
   summary text check (summary is null or char_length(summary) <= 500),
+  source_label text check (source_label is null or char_length(source_label) between 1 and 80),
+  source_url text check (source_url is null or char_length(source_url) between 1 and 500),
   paragraphs jsonb not null check (jsonb_typeof(paragraphs) = 'array'),
   estimated_minutes integer not null default 1 check (estimated_minutes between 1 and 240),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (user_id, client_id)
 );
+
+-- 外部来源（BBC 等）：放宽 source 取值并补出出处列；对既有实例保持幂等。
+alter table public.reading_user_articles
+  drop constraint if exists reading_user_articles_source_check;
+alter table public.reading_user_articles
+  add constraint reading_user_articles_source_check
+  check (source in ('builtin', 'imported', 'external'));
+alter table public.reading_user_articles
+  add column if not exists source_label text
+  check (source_label is null or char_length(source_label) between 1 and 80);
+alter table public.reading_user_articles
+  add column if not exists source_url text
+  check (source_url is null or char_length(source_url) between 1 and 500);
 
 create table if not exists public.reading_progress (
   user_id uuid not null references auth.users(id) on delete cascade,

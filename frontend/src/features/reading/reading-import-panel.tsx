@@ -57,6 +57,8 @@ export function ReadingImportPanel({
   const [topic, setTopic] = useState("")
   const [level, setLevel] = useState("B1")
   const [category, setCategory] = useState("生活")
+  const [sourceLabel, setSourceLabel] = useState("")
+  const [sourceUrl, setSourceUrl] = useState("")
   const [generated, setGenerated] = useState<ReadingArticle | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -77,6 +79,19 @@ export function ReadingImportPanel({
           ? [generated]
           : []
 
+  const effectiveArticles = useMemo<ReadingArticle[]>(() => {
+    const hasSource = sourceLabel.trim().length > 0 || sourceUrl.trim().length > 0
+    if (!hasSource) {
+      return pendingArticles
+    }
+    return pendingArticles.map((article) => ({
+      ...article,
+      source: "external" as const,
+      ...(sourceLabel.trim() ? { sourceLabel: sourceLabel.trim() } : {}),
+      ...(sourceUrl.trim() ? { sourceUrl: sourceUrl.trim() } : {}),
+    }))
+  }, [pendingArticles, sourceLabel, sourceUrl])
+
   function reset() {
     setMode("file")
     setFileArticle(null)
@@ -85,6 +100,8 @@ export function ReadingImportPanel({
     setTopic("")
     setLevel("B1")
     setCategory("生活")
+    setSourceLabel("")
+    setSourceUrl("")
     setGenerated(null)
     setError("")
   }
@@ -146,12 +163,12 @@ export function ReadingImportPanel({
   }
 
   async function handleConfirm() {
-    if (pendingArticles.length === 0 || busy) {
+    if (effectiveArticles.length === 0 || busy) {
       return
     }
     setBusy(true)
     try {
-      if (await onImport(pendingArticles)) {
+      if (await onImport(effectiveArticles)) {
         onOpenChange(false)
         reset()
       }
@@ -301,6 +318,24 @@ export function ReadingImportPanel({
           </TabsContent>
         </Tabs>
 
+        <div className="mt-4 grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
+          <p className="text-xs font-medium text-muted-foreground sm:col-span-2">
+            外部来源（可选）：填入来源名与链接，语篇将被标记为外部来源并保留出处。
+          </p>
+          <Input
+            aria-label="来源名称"
+            placeholder="来源，例如：BBC"
+            value={sourceLabel}
+            onChange={(event) => setSourceLabel(event.target.value)}
+          />
+          <Input
+            aria-label="来源链接"
+            placeholder="https://www.bbc.com/..."
+            value={sourceUrl}
+            onChange={(event) => setSourceUrl(event.target.value)}
+          />
+        </div>
+
         {error ? (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-600">
             {error}
@@ -319,14 +354,14 @@ export function ReadingImportPanel({
           <Button
             type="button"
             onClick={() => void handleConfirm()}
-            disabled={pendingArticles.length === 0 || busy}
+            disabled={effectiveArticles.length === 0 || busy}
           >
             {busy ? (
               <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
             ) : (
               <FileSpreadsheetIcon data-icon="inline-start" />
             )}
-            确认导入 {pendingArticles.length > 0 ? pendingArticles.length : ""}
+            确认导入 {effectiveArticles.length > 0 ? effectiveArticles.length : ""}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -341,6 +376,7 @@ function Preview({ article }: { article: ReadingArticle }) {
       <p className="mt-1 text-muted-foreground">
         {article.cefrLevel} · {article.category} · {article.paragraphs.length} 段 · 约{" "}
         {article.estimatedMinutes} 分钟
+        {article.sourceLabel ? ` · 来源 ${article.sourceLabel}` : ""}
       </p>
     </div>
   )

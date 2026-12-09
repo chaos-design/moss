@@ -107,6 +107,8 @@ export function parseReadingArticleInput(value: unknown): ReadingArticle | null 
     category,
     tags,
     summary,
+    sourceLabel,
+    sourceUrl,
     paragraphs,
     estimatedMinutes,
   } = value
@@ -117,7 +119,10 @@ export function parseReadingArticleInput(value: unknown): ReadingArticle | null 
     typeof title !== "string" ||
     title.trim().length < 1 ||
     title.length > 200 ||
-    (source !== undefined && source !== "builtin" && source !== "imported") ||
+    (source !== undefined &&
+      source !== "builtin" &&
+      source !== "imported" &&
+      source !== "external") ||
     typeof cefrLevel !== "string" ||
     !cefrLevels.has(cefrLevel) ||
     typeof category !== "string" ||
@@ -126,6 +131,12 @@ export function parseReadingArticleInput(value: unknown): ReadingArticle | null 
     (summary !== undefined &&
       summary !== null &&
       (typeof summary !== "string" || summary.length > 500)) ||
+    (sourceLabel !== undefined &&
+      sourceLabel !== null &&
+      (typeof sourceLabel !== "string" || sourceLabel.length > 80)) ||
+    (sourceUrl !== undefined &&
+      sourceUrl !== null &&
+      (typeof sourceUrl !== "string" || sourceUrl.length > 500)) ||
     !Array.isArray(tags) ||
     tags.some((tag) => typeof tag !== "string" || tag.length > 40) ||
     !Array.isArray(paragraphs) ||
@@ -142,11 +153,13 @@ export function parseReadingArticleInput(value: unknown): ReadingArticle | null 
   return {
     articleKey,
     title,
-    source: source === "builtin" ? "builtin" : "imported",
+    source: source === "builtin" || source === "external" ? source : "imported",
     cefrLevel: cefrLevel as ReadingArticle["cefrLevel"],
     category,
     tags: tags as string[],
     ...(typeof summary === "string" ? { summary } : {}),
+    ...(typeof sourceLabel === "string" ? { sourceLabel } : {}),
+    ...(typeof sourceUrl === "string" ? { sourceUrl } : {}),
     paragraphs: parsedParagraphs as ReadingParagraph[],
     estimatedMinutes: typeof estimatedMinutes === "number" ? estimatedMinutes : 1,
   }

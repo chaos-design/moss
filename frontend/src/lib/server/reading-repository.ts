@@ -11,6 +11,8 @@ type ArticleRow = {
   category?: unknown
   tags?: unknown
   summary?: unknown
+  source_label?: unknown
+  source_url?: unknown
   paragraphs?: unknown
   estimated_minutes?: unknown
   updated_at?: unknown
@@ -39,13 +41,20 @@ function parseArticleRow(row: ArticleRow): ReadingArticle | null {
   return {
     articleKey: row.client_id,
     title: row.title,
-    source: row.source === "builtin" ? "builtin" : "imported",
+    source:
+      row.source === "builtin"
+        ? "builtin"
+        : row.source === "external"
+          ? "external"
+          : "imported",
     cefrLevel: row.cefr_level as ReadingArticle["cefrLevel"],
     category: row.category,
     tags: Array.isArray(row.tags)
       ? row.tags.filter((t): t is string => typeof t === "string")
       : [],
     ...(typeof row.summary === "string" ? { summary: row.summary } : {}),
+    ...(typeof row.source_label === "string" ? { sourceLabel: row.source_label } : {}),
+    ...(typeof row.source_url === "string" ? { sourceUrl: row.source_url } : {}),
     paragraphs: row.paragraphs as ReadingArticle["paragraphs"],
     estimatedMinutes: typeof row.estimated_minutes === "number" ? row.estimated_minutes : 1,
   }
@@ -61,7 +70,7 @@ export async function listReadingArticlesFromCloud({
   const { data, error } = await client
     .from("reading_user_articles")
     .select(
-      "client_id,title,source,cefr_level,category,tags,summary,paragraphs,estimated_minutes,updated_at",
+      "client_id,title,source,cefr_level,category,tags,summary,source_label,source_url,paragraphs,estimated_minutes,updated_at",
     )
     .eq("user_id", userId)
     .order("updated_at", { ascending: false })
@@ -91,6 +100,8 @@ export async function upsertReadingArticles({
     category: article.category,
     tags: article.tags,
     summary: article.summary ?? null,
+    source_label: article.sourceLabel ?? null,
+    source_url: article.sourceUrl ?? null,
     paragraphs: article.paragraphs,
     estimated_minutes: article.estimatedMinutes,
   }))

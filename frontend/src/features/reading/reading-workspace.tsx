@@ -3,6 +3,9 @@
 import {
   BookOpenTextIcon,
   ChevronLeftIcon,
+  ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
   LoaderCircleIcon,
   MinusIcon,
   PlusIcon,
@@ -17,22 +20,15 @@ import { ReadingBookView } from "@/features/reading/reading-book-view"
 import { ReadingImportPanel } from "@/features/reading/reading-import-panel"
 import { useReadingArticles } from "@/features/reading/use-reading-articles"
 import { useReadingState } from "@/features/reading/use-reading-state"
-import type { ReadingArticle, ReadingSentence, ReadingView } from "@/lib/reading-types"
+import type { ReadingArticle, ReadingSentence } from "@/lib/reading-types"
 
-const viewOptions: ReadonlyArray<{ label: string; value: ReadingView }> = [
-  { label: "单页", value: "single" },
-  { label: "双页", value: "paired" },
-  { label: "滚动", value: "scroll" },
-]
-
-/** 单篇阅读工作区：书本主体 + 侧栏解析；同一路由内完成全部阅读交互。 */
+/** 单篇阅读工作区：连续铺平的书本正文 + 侧栏解析；同一路由内完成全部阅读交互。 */
 export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const router = useRouter()
   const { user } = useAuth()
   const { articles, addArticles } = useReadingArticles()
   const article: ReadingArticle | undefined = articles.find((a) => a.articleKey === articleKey)
-  const { progress, goto, bookmark, hideTranslation, mark, setView } =
-    useReadingState(articleKey)
+  const { progress, mark, hideTranslation } = useReadingState(articleKey)
   const [selectedWord, setSelectedWord] = useState("")
   const [selectedSentence, setSelectedSentence] = useState<ReadingSentence | null>(null)
   const [fontSize, setFontSize] = useState(19)
@@ -70,8 +66,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     )
   }
 
-  const paragraph = article.paragraphs[progress.paragraphIndex] ?? article.paragraphs[0]
-  const sentence = selectedSentence ?? paragraph?.sentences[0] ?? null
+  const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
 
   function selectWord(word: string, fromSentence: ReadingSentence) {
     if (!word) {
@@ -95,9 +90,12 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           <ChevronLeftIcon data-icon="inline-start" />
           语篇列表
         </Button>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="secondary">{article.cefrLevel}</Badge>
           <Badge variant="outline">{article.category}</Badge>
+          {article.source === "external" ? (
+            <Badge variant="outline">{article.sourceLabel ?? "外部来源"}</Badge>
+          ) : null}
           <Badge variant="outline">{user ? "已登录" : "本机"}</Badge>
         </div>
       </div>
@@ -107,25 +105,34 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
         {article.summary ? (
           <p className="mt-1 text-sm text-muted-foreground">{article.summary}</p>
         ) : null}
+        {article.sourceUrl ? (
+          <a
+            href={article.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ExternalLinkIcon aria-hidden="true" />
+            查看原链接
+          </a>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-y py-2 text-xs">
-        <span className="text-muted-foreground">视图</span>
-        {viewOptions.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={progress.view === option.value}
-            onClick={() => setView(option.value)}
-            className={
-              progress.view === option.value
-                ? "rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground"
-                : "rounded-full border px-2.5 py-0.5 text-muted-foreground hover:text-foreground"
-            }
-          >
-            {option.label}
-          </button>
-        ))}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={progress.hideTranslation}
+          onClick={() => hideTranslation(!progress.hideTranslation)}
+        >
+          {progress.hideTranslation ? (
+            <EyeOffIcon data-icon="inline-start" />
+          ) : (
+            <EyeIcon data-icon="inline-start" />
+          )}
+          {progress.hideTranslation ? "显示译文" : "隐藏译文"}
+        </Button>
         <div className="ml-auto flex items-center gap-1">
           <Button
             type="button"
@@ -153,9 +160,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
         <ReadingBookView
           article={article}
           progress={progress}
-          onGoto={goto}
-          onToggleBookmark={bookmark}
-          onToggleHide={hideTranslation}
           onSelectWord={selectWord}
           selectedWord={selectedWord}
           fontSize={fontSize}

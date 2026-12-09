@@ -254,7 +254,7 @@ flowchart LR
 | 回想尝试 | 学习记忆中的 `recall` 事件 | 仅随学习记忆快照同步，不写向量记忆 | 记录线索到揭示答案的实际时长；刻意不判定成败，也不改写强度与间隔，因此不计入薄弱点 |
 | 对话回合身份 | 学习记忆事件中的 `conversation.turnId` | 随学习记忆快照同步 | 回合以学习者消息 ID 为主键：重试改写同一回合而不是追加新回合，删除回合按事件记录的增量精确回滚，因此重试不会被计成两次练习 |
 | 学习提醒与句子列表 | 学习记忆中的 `items` | 不单独同步，按 `nextReviewAt`、类型和来源派生 | 展示完整本地记录；不创建通知或句子副本 |
-| 在线阅读语篇与进度 | 内置语篇随构建发布；用户导入语篇以云端 `reading_user_articles` 为准，本机 `moss:reading-articles:v1:<userId>` 为离线缓存；阅读进度以云端 `reading_progress` 与本机 `moss:reading-state:v1:<userId>` 双写 | 先经 `/api/reading/articles` 与 `/api/reading/progress` 写入并确认，失败保留本机与草稿；进度云同步失败不回滚 | RLS 用户隔离；语篇按 `user_id + client_id` 幂等，进度按 `user_id + article_key` 幂等；点词/翻页/导航不记学习事件，只有「加入复习」经表达学习写入记忆快照 |
+| 在线阅读语篇与进度 | 内置语篇随构建发布；用户导入语篇以云端 `reading_user_articles` 为准（`source` 可为 `imported` 或外部来源 `external`，附 `source_label`/`source_url`），本机 `moss:reading-articles:v1` 为离线缓存；阅读进度以云端 `reading_progress` 与本机 `moss:reading-state:v1:<userId>` 双写 | 先经 `/api/reading/articles` 与 `/api/reading/progress` 写入并确认，失败保留本机与草稿；进度云同步失败不回滚 | RLS 用户隔离；语篇按 `user_id + client_id` 幂等，进度按 `user_id + article_key` 幂等；点词/翻页/导航不记学习事件，只有「加入复习」经表达学习写入记忆快照 |
 | 匿名学习记忆 | `moss:learning-memory:v1` | 不同步 | 登录迁移后删除匿名键 |
 | 对话历史 | `moss:conversation-history:v1` | 当前不上传 | 本地会话恢复 |
 | 对话交互偏好 | `moss:conversation-prefs:v1` | 不同步；仅导师模式枚举随推理请求发送 | 导师模式、布局、快捷键、续接与合并/判句时限 |

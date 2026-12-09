@@ -36,7 +36,7 @@ function saveLocalArticles(articles: readonly ReadingArticle[]) {
 
 /**
  * 阅读语篇数据源：内置语篇随构建发布；用户导入语篇以云端表为准，本机
- * `moss:reading-articles:v1:<userId>` 是离线缓存。先入云端再更新本机，失败保留草稿。
+ * `moss:reading-articles:v1` 是离线缓存。先入云端再更新本机，失败保留草稿。
  */
 export function useReadingArticles() {
   const { status } = useAuth()

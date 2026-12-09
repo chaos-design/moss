@@ -13,7 +13,7 @@ export type ReadingView = "scroll" | "single" | "paired"
 
 export type ReadingCefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2"
 
-export type ReadingSource = "builtin" | "imported"
+export type ReadingSource = "builtin" | "imported" | "external"
 
 /** 单句：词汇与结构解析的载体。句子在语篇内有稳定 index，推进与状态都按它记账。 */
 export type ReadingSentence = {
@@ -41,6 +41,10 @@ export type ReadingArticle = {
   category: string
   tags: string[]
   summary?: string
+  /** 外部来源的展示名，例如「BBC」、《经济学人》；本地语篇可省略。 */
+  sourceLabel?: string
+  /** 外部来源的原文链接，用于回溯出处；本地语篇可省略。 */
+  sourceUrl?: string
   paragraphs: ReadingParagraph[]
   /** 通读预计时长（分钟），仅用于展示。 */
   estimatedMinutes: number

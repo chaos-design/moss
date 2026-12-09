@@ -276,7 +276,11 @@ function ArticleCard({
         <div className="flex items-center gap-1.5">
           <Badge variant="secondary">{article.cefrLevel}</Badge>
           <Badge variant="outline">{article.category}</Badge>
-          {article.source === "imported" ? <Badge>导入</Badge> : null}
+          {article.source === "external" ? (
+            <Badge variant="outline">{article.sourceLabel ?? "外部"}</Badge>
+          ) : article.source === "imported" ? (
+            <Badge>导入</Badge>
+          ) : null}
         </div>
         <div className="min-w-0">
           <h3 className="truncate font-serif text-base font-semibold">{article.title}</h3>
