@@ -340,17 +340,21 @@ export function LoginForm({
         </FieldGroup>
       </form>
 
-      <p className="mt-6 text-xs leading-5 text-muted-foreground">
-        未勾选同意条款时点击登录或注册，会先弹出确认窗口。本地演示模式需要由项目配置显式启用。
-      </p>
-
       <AlertDialog
         open={pendingAuth !== null}
         onOpenChange={(open) => {
           if (!open && !pending) setPendingAuth(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onKeyDown={(event) => {
+            // 回车直接确认：焦点不在链接上时，Enter 等同点击「同意并登录/注册」。
+            if (event.key !== "Enter") return
+            if (event.target instanceof HTMLAnchorElement) return
+            event.preventDefault()
+            handleConfirmTerms()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>先同意服务条款与隐私政策</AlertDialogTitle>
             <AlertDialogDescription>

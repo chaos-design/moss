@@ -1,6 +1,6 @@
 "use client"
 
-import { LoaderCircleIcon, SaveIcon } from "lucide-react"
+import { LoaderCircleIcon, SaveIcon, SparklesIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { requestGeneratedExpressions } from "@/features/expressions/expression-generation-client"
 import type { SceneCategory } from "@/lib/demo-data"
 import { parseExpressionImportRows } from "@/lib/expression-import"
 import {
@@ -39,11 +40,15 @@ type ExpressionDraft = Pick<
   | "exampleTranslation"
   | "kind"
   | "meaning"
+  | "memoryTip"
   | "origin"
   | "phrase"
   | "sceneCategory"
+  | "usage"
   | "why"
->
+> & {
+  examples?: ExpressionLibraryItem["examples"]
+}
 
 const contextOptions: Array<{ label: string; value: IdiomaticExpressionContext }> = [
   { label: "日常", value: "日常" },
@@ -68,14 +73,19 @@ export function ExpressionEditDialog({
     context: item.context,
     example: item.example,
     exampleTranslation: item.exampleTranslation ?? "",
+    examples: item.examples,
     kind: item.kind,
     meaning: item.meaning,
+    memoryTip: item.memoryTip ?? "",
     origin: item.origin,
     phrase: item.phrase,
     sceneCategory: item.sceneCategory,
+    usage: item.usage ?? "",
     why: item.why,
   }))
   const [saving, setSaving] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [generationMessage, setGenerationMessage] = useState("")
   const [showErrors, setShowErrors] = useState(false)
   const result = useMemo(() => parseExpressionImportRows([draft]), [draft])
   const issues = showErrors ? result.issues.map((issue) => issue.message) : []
@@ -85,6 +95,45 @@ export function ExpressionEditDialog({
     value: ExpressionDraft[FieldName],
   ) {
     setDraft((current) => ({ ...current, [field]: value }))
+  }
+
+  async function handleGenerate() {
+    const phrase = draft.phrase.trim()
+    if (!phrase || generating) {
+      setGenerationMessage("请先填写英文表达，再用 AI 补全字段。")
+      return
+    }
+    setGenerating(true)
+    setGenerationMessage("")
+    try {
+      const items = await requestGeneratedExpressions([phrase])
+      const generated = items[0]
+      if (!generated) {
+        setGenerationMessage("AI 没有返回可用结果，请重试。")
+        return
+      }
+      // AI 结果整体覆盖草稿；用户可在此基础继续修改并保存。
+      setDraft({
+        context: generated.context,
+        example: generated.example,
+        exampleTranslation: generated.exampleTranslation ?? "",
+        examples: generated.examples,
+        kind: generated.kind,
+        meaning: generated.meaning,
+        memoryTip: generated.memoryTip ?? "",
+        origin: generated.origin,
+        phrase: generated.phrase || phrase,
+        sceneCategory: generated.sceneCategory,
+        usage: generated.usage ?? "",
+        why: generated.why,
+      })
+      setShowErrors(false)
+      setGenerationMessage("已填入 AI 生成内容，核对后保存即可。")
+    } catch (error) {
+      setGenerationMessage(error instanceof Error ? error.message : "AI 补全失败，请稍后重试。")
+    } finally {
+      setGenerating(false)
+    }
   }
 
   async function handleSubmit() {
@@ -122,7 +171,9 @@ export function ExpressionEditDialog({
       <DialogContent className="max-h-[min(780px,calc(100svh-2rem))] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-3xl">
         <DialogHeader className="px-4 pt-4 pb-3">
           <DialogTitle>编辑导入表达</DialogTitle>
-          <DialogDescription>修改后先保存到本机，再同步到云端。</DialogDescription>
+          <DialogDescription>
+            可让 AI 按英文表达补全字段，也可手动修改；保存后先写入本机，再同步云端。
+          </DialogDescription>
         </DialogHeader>
 
         <form
@@ -278,21 +329,69 @@ export function ExpressionEditDialog({
               />
             </Field>
 
+            <FieldGroup className="grid gap-4 md:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="expression-edit-usage">用法说明</FieldLabel>
+                <Textarea
+                  id="expression-edit-usage"
+                  value={draft.usage ?? ""}
+                  maxLength={1_000}
+                  className="min-h-20 resize-y"
+                  placeholder="可选：句法位置、常见搭配与语域限制"
+                  onChange={(event) => updateDraft("usage", event.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="expression-edit-memory-tip">记忆提示</FieldLabel>
+                <Textarea
+                  id="expression-edit-memory-tip"
+                  value={draft.memoryTip ?? ""}
+                  maxLength={500}
+                  className="min-h-20 resize-y"
+                  placeholder="可选：便于回忆的画面、对比或易错点"
+                  onChange={(event) => updateDraft("memoryTip", event.target.value)}
+                />
+              </Field>
+            </FieldGroup>
+
             {issues.length > 0 ? <FieldError>{issues.join("；")}</FieldError> : null}
           </FieldGroup>
 
           <DialogFooter className="m-0 mt-4">
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-              取消
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? (
-                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-              ) : (
-                <SaveIcon data-icon="inline-start" />
-              )}
-              {saving ? "正在保存" : "保存修改"}
-            </Button>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={generating || saving}
+                onClick={() => void handleGenerate()}
+              >
+                {generating ? (
+                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <SparklesIcon data-icon="inline-start" />
+                )}
+                {generating ? "正在补全" : "AI 补全字段"}
+              </Button>
+              {generationMessage ? (
+                <span className="text-xs text-muted-foreground" role="status">
+                  {generationMessage}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+                取消
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? (
+                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <SaveIcon data-icon="inline-start" />
+                )}
+                {saving ? "正在保存" : "保存修改"}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

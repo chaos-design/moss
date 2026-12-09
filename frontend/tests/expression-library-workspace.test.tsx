@@ -39,7 +39,7 @@ const validImportContent = JSON.stringify([
   },
 ])
 const generatedImportItem = {
-  ...(JSON.parse(validImportContent)[0] as Record<string, unknown>),
+  ...(JSON.parse(validImportContent)[0] as { meaning: string; example: string }),
   exampleTranslation: "能帮我看一下包吗？",
   usage: "常接宾语，也可接 over 引出照看范围。",
   memoryTip: "想象眼睛停在目标上。",
@@ -399,6 +399,33 @@ describe("ExpressionLibraryWorkspace", () => {
       "/api/expressions",
       expect.objectContaining({ method: "PUT" }),
     )
+  })
+
+  it("fills edit fields from AI generation for an imported expression", async () => {
+    window.localStorage.setItem(
+      "moss:expression-library:v1:user-1",
+      JSON.stringify({ version: 1, items: [importedExpression] }),
+    )
+    render(<ExpressionLibraryWorkspace />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(await screen.findByRole("button", { name: "编辑 custom imported phrase" }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "AI 补全字段" }))
+    })
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/expressions/generate",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    )
+    const meaning = screen.getByRole("textbox", { name: "中文含义" }) as HTMLInputElement
+    expect(meaning.value).toBe(generatedImportItem.meaning)
+    expect(
+      (screen.getByRole("textbox", { name: "英文例句" }) as HTMLTextAreaElement).value,
+    ).toBe(generatedImportItem.example)
+    expect(screen.getByText(/已填入 AI 生成内容/)).toBeTruthy()
   })
 
   it("confirms deletion of a user-imported expression", async () => {
