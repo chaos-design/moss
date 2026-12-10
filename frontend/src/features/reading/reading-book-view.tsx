@@ -61,9 +61,6 @@ function BookPage({
       className="border-b pb-6 last:border-b-0"
       aria-label={`第 ${paragraph.index + 1} 段`}
     >
-      <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-        <span>¶ {paragraph.index + 1}</span>
-      </div>
       <p className="font-serif leading-loose" style={{ fontSize: `${fontSize}px` }}>
         {paragraph.sentences.map((sentence) => (
           <span key={sentence.index}>

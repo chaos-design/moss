@@ -4,11 +4,7 @@ import {
   BookOpenTextIcon,
   ChevronLeftIcon,
   ExternalLinkIcon,
-  EyeIcon,
-  EyeOffIcon,
   LoaderCircleIcon,
-  MinusIcon,
-  PlusIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -118,44 +114,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-y py-2 text-xs">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-pressed={progress.hideTranslation}
-          onClick={() => hideTranslation(!progress.hideTranslation)}
-        >
-          {progress.hideTranslation ? (
-            <EyeOffIcon data-icon="inline-start" />
-          ) : (
-            <EyeIcon data-icon="inline-start" />
-          )}
-          {progress.hideTranslation ? "显示译文" : "隐藏译文"}
-        </Button>
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="缩小字号"
-            onClick={() => setFontSize((size) => Math.max(16, size - 1))}
-          >
-            <MinusIcon />
-          </Button>
-          <span className="font-mono tabular-nums">{fontSize}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="放大字号"
-            onClick={() => setFontSize((size) => Math.min(26, size + 1))}
-          >
-            <PlusIcon />
-          </Button>
-        </div>
-      </div>
-
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <ReadingBookView
           article={article}
@@ -169,6 +127,9 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           progress={progress}
           selectedWord={selectedWord}
           sentence={sentence}
+          fontSize={fontSize}
+          onFontSizeChange={setFontSize}
+          onToggleHide={hideTranslation}
         />
       </div>
 

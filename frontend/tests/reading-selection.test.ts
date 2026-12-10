@@ -32,7 +32,7 @@ describe("buildReadingSelection", () => {
   it("carries source sentence and translation with normalized phrase", () => {
     const selection = buildReadingSelection({
       phrase: "On The House",
-      articleKey: "market-morning",
+      articleKey: "pride-and-prejudice",
       paragraphIndex: 1,
       sentenceIndex: 0,
       sourceSentence: {
@@ -45,7 +45,7 @@ describe("buildReadingSelection", () => {
     expect(selection.normalizedPhrase).toBe("on the house")
     expect(selection.sourceSentence).toBe("It is on the house.")
     expect(selection.sourceTranslation).toBe("它免费。")
-    expect(selection.articleKey).toBe("market-morning")
+    expect(selection.articleKey).toBe("pride-and-prejudice")
   })
 })
 

@@ -5,6 +5,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   MessagesSquareIcon,
+  MinusIcon,
   PlusIcon,
   SparklesIcon,
 } from "lucide-react"
@@ -15,23 +16,31 @@ import { ExpressionText } from "@/components/expression-text"
 import { useLearningMemory } from "@/components/learning-memory-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Switch } from "@/components/ui/switch"
 import { ReadingQuickImportSheet } from "@/features/reading/reading-quick-import"
 import { expressionSceneCategoryLabels } from "@/lib/expression-library"
 import { createExpressionMemoryItemId } from "@/lib/memory"
 import { buildReadingSelection, matchPhraseToLibrary } from "@/lib/reading-selection"
 import type { ReadingArticle, ReadingProgress, ReadingSentence } from "@/lib/reading-types"
 
-/** 侧栏解析：随点选展示句子注释、地道表达详情；查看是被动行为，只有加入复习写事件。 */
+/** 侧栏解析：随点选展示句子注释、地道表达详情；顶部集中阅读工具（译文 / 字号）；只有加入复习写事件。 */
 export function ReadingAnalysisPanel({
   article,
   progress,
   selectedWord,
   sentence,
+  fontSize,
+  onFontSizeChange,
+  onToggleHide,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
   selectedWord: string
   sentence: ReadingSentence | null
+  fontSize: number
+  onFontSizeChange: (updater: (size: number) => number) => void
+  onToggleHide: (hide: boolean) => void
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
@@ -75,6 +84,49 @@ export function ReadingAnalysisPanel({
         <p className="font-mono text-[10px] uppercase text-muted-foreground">Analysis</p>
         <h2 className="mt-1 font-serif text-base font-semibold">逐句解析</h2>
       </div>
+
+      <section className="flex flex-col gap-3 rounded-lg border p-3">
+        <p className="text-xs font-medium">阅读工具</p>
+        <Field>
+          <div className="flex items-center justify-between gap-3">
+            <FieldLabel htmlFor="reading-show-translation" className="text-xs">
+              显示译文
+            </FieldLabel>
+            <Switch
+              id="reading-show-translation"
+              checked={!progress.hideTranslation}
+              onCheckedChange={(checked) => onToggleHide(!checked)}
+            />
+          </div>
+          <FieldDescription className="mt-1 text-[11px]">
+            关闭后正文只显示英文，先自己读再对照。
+          </FieldDescription>
+        </Field>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs">字号</p>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="缩小字号"
+              onClick={() => onFontSizeChange((size) => Math.max(16, size - 1))}
+            >
+              <MinusIcon />
+            </Button>
+            <span className="w-8 text-center font-mono text-xs tabular-nums">{fontSize}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="放大字号"
+              onClick={() => onFontSizeChange((size) => Math.min(26, size + 1))}
+            >
+              <PlusIcon />
+            </Button>
+          </div>
+        </div>
+      </section>
 
       {sentence ? (
         <div className="flex flex-col gap-3">

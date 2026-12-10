@@ -19,17 +19,17 @@ describe("reading article corpus", () => {
         expect(paragraph.sentences.length).toBeGreaterThan(0)
       }
     }
-    expect(getReadingArticle("market-morning")).toBeDefined()
+    expect(getReadingArticle("pride-and-prejudice")).toBeDefined()
     expect(getReadingArticle("nope")).toBeUndefined()
   })
 
   it("filters by level, query and category", () => {
-    expect(filterReadingArticles({ level: "A1" }).every((a) => a.cefrLevel === "A1")).toBe(true)
+    expect(filterReadingArticles({ level: "A2" }).every((a) => a.cefrLevel === "A2")).toBe(true)
     expect(
-      filterReadingArticles({ category: "职场" }).every((a) => a.category === "职场"),
+      filterReadingArticles({ category: "文学" }).every((a) => a.category === "文学"),
     ).toBe(true)
-    expect(filterReadingArticles({ query: "远程" }).map((a) => a.articleKey)).toContain(
-      "remote-work",
+    expect(filterReadingArticles({ query: "盖茨比" }).map((a) => a.articleKey)).toContain(
+      "great-gatsby",
     )
     expect(filterReadingArticles({ query: "zzzz-no-match" })).toEqual([])
   })

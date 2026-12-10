@@ -48,6 +48,8 @@ function buildArticle(
   summary: string,
   estimatedMinutes: number,
   paragraphs: ParagraphInput[],
+  sourceLabel?: string,
+  sourceUrl?: string,
 ): ReadingArticle {
   return {
     articleKey,
@@ -58,177 +60,151 @@ function buildArticle(
     tags,
     summary,
     estimatedMinutes,
+    ...(sourceLabel ? { sourceLabel } : {}),
+    ...(sourceUrl ? { sourceUrl } : {}),
     paragraphs: paragraphs.map((input, index) => buildParagraph(index, input)),
   }
 }
 
 export const readingArticles: readonly ReadingArticle[] = [
   buildArticle(
-    "market-morning",
-    "A morning at the market",
-    "A2",
-    "生活",
-    ["菜市场", "礼貌请求", "价格表达"],
-    "从一次清晨买菜出发，学会礼貌请求、询问价格与讨价还价的地道说法。",
+    "pride-and-prejudice",
+    "Pride and Prejudice, opening",
+    "B2",
+    "文学",
+    ["名著", "叙事", "社会观察"],
+    "奥斯汀《傲慢与偏见》开篇：以反讽口吻勾勒摄郡的社交氛围，观察门第与婚姻的纠葛。",
     6,
     [
       {
-        en: "I woke up early and walked to the corner market.",
-        zh: "我一早就醒了，步行到街角的菜市场。",
+        en: "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+        zh: "世人公认，有钱的单身汉必定想要娶位太太，这是一条不证自明的真理。",
         sentences: [
           {
-            en: "I woke up early",
-            zh: "我一早就醒了",
-            vocab: [{ text: "woke up", note: "wake up 的过去式，表示醒来。" }],
-          },
-          {
-            en: "and walked to the corner market.",
-            zh: "步行到街角的菜市场。",
-            vocab: [{ text: "corner", note: "指街角、拐角处，常用于小店名。" }],
-          },
-        ],
-      },
-      {
-        en: 'The vendor smiled and asked, "Would you like it fresh or on the house?"',
-        zh: "摊主笑着问：你想要新鲜的还是店里备好的？",
-        sentences: [
-          {
-            en: 'The vendor smiled and asked, "Would you like it fresh or on the house?"',
-            zh: "摊主笑着问：你想要新鲜的还是店里备好的？",
+            en: "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+            zh: "世人公认，有钱的单身汉必定想要娶位太太，这是一条不证自明的真理。",
             vocab: [
-              { text: "vendor", note: "街头摊贩、小贩，比 seller 更强调流动摊位。" },
-              { text: "on the house", note: "由店家免费提供；用于礼貌二选一问句。" },
+              {
+                text: "universally acknowledged",
+                note: "普遍公认；universally + 过去分词作后置定语。",
+              },
+              { text: "in possession of", note: "拥有、持有；较正式，指实际占有。" },
             ],
-            grammar: "would you like A or B? 是礼貌的二选一问句，or 连接并列选项。",
+            grammar: "it is a truth ... that ... 是 it 形式主语 + that 从句的同位结构。",
           },
         ],
       },
       {
-        en: "I picked up a bunch of basil and asked how much it cost.",
-        zh: "我拿起一把罗勒，问它多少钱。",
+        en: "However little known the feelings or views of such a man may be to his neighbours, it is a truth in which his family alone are deeply convinced.",
+        zh: "这样一个人的心情或想法，邻居们知之甚少，却唯有他的家人深信不疑。",
         sentences: [
           {
-            en: "I picked up a bunch of basil and asked how much it cost.",
-            zh: "我拿起一把罗勒，问它多少钱。",
-            vocab: [{ text: "a bunch of", note: "一丛、一束，用于成束的物品。" }],
-          },
-        ],
-      },
-      {
-        en: "We agreed on a price, and I paid by tapping my phone.",
-        zh: "我们谈好了价格，我用手机碰一碰付了钱。",
-        sentences: [
-          {
-            en: "We agreed on a price, and I paid by tapping my phone.",
-            zh: "我们谈好了价格，我用手机碰一碰付了钱。",
-            vocab: [{ text: "agree on", note: "就某事达成一致，后接宾语。" }],
+            en: "However little known the feelings or views of such a man may be to his neighbours, it is a truth in which his family alone are deeply convinced.",
+            zh: "这样一个人的心情或想法，邻居们知之甚少，却唯有他的家人深信不疑。",
+            vocab: [
+              { text: "however little", note: "无论多么少；however + 形容词引导让步状语。" },
+              { text: "deeply convinced", note: "深信；adverb + 过去分词作表语。" },
+            ],
           },
         ],
       },
     ],
+    "Project Gutenberg",
+    "https://www.gutenberg.org/ebooks/1342",
   ),
   buildArticle(
-    "remote-work",
-    "Remote work, done well",
+    "great-gatsby",
+    "The Great Gatsby, opening",
     "B2",
-    "职场",
-    ["远程协作", "异步沟通", "责任确认"],
-    "关于远程协作中保持清晰异步沟通与责任确认的实用表达。",
-    8,
+    "文学",
+    ["名著", "叙述者", "自省"],
+    "菲茨杰拉德《了不起的盖茨比》开篇：叙述者回忆父亲的一句忠告，奠定克制自省的基调。",
+    5,
     [
       {
-        en: "Good remote work starts with a clear handoff.",
-        zh: "好的远程协作始于清晰的交接。",
+        en: "In my younger and more vulnerable years my father gave me some advice that I've been turning over in my mind ever since.",
+        zh: "在我年轻而脆弱的那些年，父亲给了我一些忠告，我至今仍在心里反复琢磨。",
         sentences: [
           {
-            en: "Good remote work starts with a clear handoff.",
-            zh: "好的远程协作始于清晰的交接。",
-            vocab: [{ text: "handoff", note: "把任务交接给下一个人，强调上下文完整。" }],
-          },
-        ],
-      },
-      {
-        en: "When you circle back, keep it short and to the point.",
-        zh: "当你回头跟进时，保持简短、切中要点。",
-        sentences: [
-          {
-            en: "When you circle back, keep it short and to the point.",
-            zh: "当你回头跟进时，保持简短、切中要点。",
+            en: "In my younger and more vulnerable years my father gave me some advice that I've been turning over in my mind ever since.",
+            zh: "在我年轻而脆弱的那些年，父亲给了我一些忠告，我至今仍在心里反复琢磨。",
             vocab: [
-              { text: "circle back", note: "回头再谈、稍后跟进，职场高频表达。" },
-              { text: "to the point", note: "切中要点，不啰嗦。" },
+              { text: "vulnerable", note: "脆弱的、易受伤的；此处指情感未定。" },
+              { text: "turn over", note: "（在心中）反复琢磨、掂量。" },
             ],
-            grammar: "keep it + 形容词 结构；to the point 作补语。",
+            grammar: "that I've been turning over ... 是修饰 advice 的定语从句。",
           },
         ],
       },
       {
-        en: "If the plan falls apart, name the blocker early.",
-        zh: "如果计划泡汤，尽早点出阻碍。",
+        en: "Whenever you feel like criticizing anyone, he told me, just remember that not everyone in this world has had the advantages that you have had.",
+        zh: "他告诉我：每当你想批评别人，请记住这世上并非人人都像你这样得天独厚。",
         sentences: [
           {
-            en: "If the plan falls apart, name the blocker early.",
-            zh: "如果计划泡汤，尽早点出阻碍。",
-            vocab: [{ text: "fall apart", note: "分崩离析、失败；常用于计划或关系。" }],
-          },
-        ],
-      },
-      {
-        en: "Everyone should own one thing so nothing slips through the cracks.",
-        zh: "每个人都该负责一件事，这样才不会漏掉任何事。",
-        sentences: [
-          {
-            en: "Everyone should own one thing so nothing slips through the cracks.",
-            zh: "每个人都该负责一件事，这样才不会漏掉任何事。",
-            vocab: [{ text: "slip through the cracks", note: "从缝隙中漏掉、被忽略。" }],
+            en: "Whenever you feel like criticizing anyone, he told me, just remember that not everyone in this world has had the advantages that you have had.",
+            zh: "他告诉我：每当你想批评别人，请记住这世上并非人人都像你这样得天独厚。",
+            vocab: [
+              { text: "feel like", note: "想要、有做某事的念头，后接动名词。" },
+              { text: "advantages", note: "优势、有利条件；复数常指先天或资源。" },
+            ],
           },
         ],
       },
     ],
+    "Project Gutenberg",
+    "https://www.gutenberg.org/ebooks/442",
   ),
   buildArticle(
-    "rainy-day",
-    "A rainy day, unplanned",
-    "A1",
-    "日常",
-    ["天气", "临时决定", "轻松口语"],
-    "一次突如其来的雨天如何改变出门计划，用最基础的口语表达。",
-    4,
+    "alice-in-wonderland",
+    "Alice's Adventures in Wonderland, opening",
+    "A2",
+    "文学",
+    ["童话", "叙事", "好奇"],
+    "卡罗尔《爱丽丝梦游仙境》开篇：爱丽丝因百无聊赖翻看书，被好奇心引向奇境。",
+    5,
     [
       {
-        en: "It started to rain before I left the house.",
-        zh: "我出门前就下起雨来了。",
+        en: "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do.",
+        zh: "爱丽丝坐在岸边姐姐身旁，无所事事，渐渐有些不耐烦了。",
         sentences: [
           {
-            en: "It started to rain before I left the house.",
-            zh: "我出门前就下起雨来了。",
-            vocab: [{ text: "start to + 动词", note: "开始做某事；与 begin to 同义。" }],
+            en: "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do.",
+            zh: "爱丽丝坐在岸边姐姐身旁，无所事事，渐渐有些不耐烦了。",
+            vocab: [
+              { text: "tired of", note: "对……感到厌烦；of 接动名词。" },
+              { text: "on the bank", note: "在岸上；bank 指河、湖岸。" },
+            ],
           },
         ],
       },
       {
-        en: "I grabbed an umbrella and changed my plan.",
-        zh: "我拿了把伞，临时改了计划。",
+        en: "Once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it.",
+        zh: "她一两次偷偷翻看姐姐在读的书，可那书里没有插图，也没有对话。",
         sentences: [
           {
-            en: "I grabbed an umbrella and changed my plan.",
-            zh: "我拿了把伞，临时改了计划。",
-            vocab: [{ text: "grab", note: "随手拿、抓起，语体轻松。" }],
+            en: "Once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it.",
+            zh: "她一两次偷偷翻看姐姐在读的书，可那书里没有插图，也没有对话。",
+            vocab: [
+              { text: "peep", note: "偷看、瞥一眼，含好奇而轻快的语感。" },
+              { text: "once or twice", note: "一两次；不定量频度副词。" },
+            ],
           },
         ],
       },
       {
-        en: "We ended up staying in and having a quiet morning.",
-        zh: "结果我们待在家里，过了个安静的上午。",
+        en: "And what is the use of a book, thought Alice, without pictures or conversations?",
+        zh: "“没有插图也没有对话的书有什么用呢？”爱丽丝心想。",
         sentences: [
           {
-            en: "We ended up staying in and having a quiet morning.",
-            zh: "结果我们待在家里，过了个安静的上午。",
-            vocab: [{ text: "end up", note: "最后变得、结果是；后接动名词。" }],
+            en: "And what is the use of a book, thought Alice, without pictures or conversations?",
+            zh: "“没有插图也没有对话的书有什么用呢？”爱丽丝心想。",
+            vocab: [{ text: "what is the use of", note: "……有什么用；固定反问。" }],
           },
         ],
       },
     ],
+    "Project Gutenberg",
+    "https://www.gutenberg.org/ebooks/1112",
   ),
 ]
 

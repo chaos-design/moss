@@ -35,8 +35,8 @@ describe("reading storage key", () => {
 describe("loadReadingProgress", () => {
   it("returns defaults for missing or malformed data", () => {
     const storage = memoryStorage()
-    const progress = loadReadingProgress(storage, "market-morning")
-    expect(progress.articleKey).toBe("market-morning")
+    const progress = loadReadingProgress(storage, "pride-and-prejudice")
+    expect(progress.articleKey).toBe("pride-and-prejudice")
     expect(progress.mode).toBe("bilingual")
     expect(progress.view).toBe("scroll")
     expect(progress.paragraphIndex).toBe(0)
@@ -44,7 +44,7 @@ describe("loadReadingProgress", () => {
     expect(progress.hideTranslation).toBe(false)
 
     storage.setItem("moss:reading-state:v1", "{broken")
-    expect(loadReadingProgress(storage, "market-morning").paragraphIndex).toBe(0)
+    expect(loadReadingProgress(storage, "pride-and-prejudice").paragraphIndex).toBe(0)
   })
 
   it("normalizes persisted values", () => {
@@ -64,7 +64,7 @@ describe("loadReadingProgress", () => {
         readingSeconds: 42,
       }),
     )
-    const progress = loadReadingProgress(storage, "remote-work", "u-1")
+    const progress = loadReadingProgress(storage, "great-gatsby", "u-1")
     expect(progress.mode).toBe("sentence")
     expect(progress.view).toBe("paired")
     expect(progress.paragraphIndex).toBe(2)
