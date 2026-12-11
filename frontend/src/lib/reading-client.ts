@@ -7,7 +7,7 @@ import {
   createModelConfigEnvelope,
   resetModelConfigPublicKey,
 } from "@/lib/model-config-envelope"
-import type { ReadingArticle, ReadingProgress } from "@/lib/reading-types"
+import type { ReadingArticle, ReadingProgress, ReadingWordNote } from "@/lib/reading-types"
 
 /** 浏览器阅读 API 客户端。外部失败不改变本机真相，仅标记 cloudAvailable。 */
 
@@ -26,6 +26,7 @@ async function readJson(response: Response) {
       cloudAvailable?: boolean
       articles?: ReadingArticle[]
       progress?: Record<string, ReadingProgress>
+      notes?: ReadingWordNote[]
       stored?: boolean
       article?: ReadingArticle
     }
@@ -98,6 +99,51 @@ export async function saveCloudReadingProgress(progress: ReadingProgress) {
   if (!response.ok) {
     // 云同步失败不回滚本地进度。
     return false
+  }
+  return true
+}
+
+export async function loadCloudReadingWordNotes(articleKey: string, signal?: AbortSignal) {
+  const response = await fetch(
+    `/api/reading/word-notes?articleKey=${encodeURIComponent(articleKey)}`,
+    { signal },
+  )
+  const payload = await readJson(response)
+  if (!response.ok) {
+    throw new Error(payload.error?.message || "云端阅读词组加载失败。")
+  }
+  return {
+    cloudAvailable: payload.data?.cloudAvailable === true,
+    notes: payload.data?.notes ?? [],
+  }
+}
+
+export async function saveCloudReadingWordNote(note: ReadingWordNote) {
+  const response = await fetch("/api/reading/word-notes", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note }),
+  })
+  if (response.status === 401 || response.status === 503) {
+    return false
+  }
+  const payload = await readJson(response)
+  if (!response.ok) {
+    throw new Error(payload.error?.message || "阅读词组未能同步到云端。")
+  }
+  return payload.data?.stored === true
+}
+
+export async function deleteCloudReadingWordNote(clientId: string) {
+  const response = await fetch(
+    `/api/reading/word-notes?clientId=${encodeURIComponent(clientId)}`,
+    { method: "DELETE" },
+  )
+  if (response.status === 401 || response.status === 503) {
+    return false
+  }
+  if (!response.ok) {
+    throw new Error("云端阅读词组删除失败。")
   }
   return true
 }

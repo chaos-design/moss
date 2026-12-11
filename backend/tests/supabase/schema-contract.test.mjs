@@ -20,6 +20,9 @@ const tables = [
   "learning_memory_snapshots",
   "learning_memory_documents",
   "expression_library_items",
+  "reading_user_articles",
+  "reading_progress",
+  "reading_word_notes",
   "account_deletion_audits",
   "rate_limit_buckets",
 ]
@@ -130,9 +133,28 @@ test("expression imports are owner-scoped, categorized, and exportable", async (
     assert.match(sql, /usage_note text/)
     assert.match(sql, /memory_tip text/)
     assert.match(sql, /extra_examples jsonb/)
-    assert.match(sql, /public\.expression_library_items\s+to authenticated;/)
+    assert.match(sql, /public\.expression_library_items,[\s\S]+to authenticated;/)
     assert.match(sql, /'clothing',[\s\S]+'emergency'/)
     assert.match(sql, /'expression-library'/)
+  }
+})
+
+test("reading word notes are owner-scoped, bounded and tombstoned", async () => {
+  const [schema, update] = await Promise.all([
+    readFile(schemaPath, "utf8"),
+    readFile(updatePath, "utf8"),
+  ])
+
+  for (const sql of [schema, update]) {
+    assert.match(sql, /create table(?: if not exists)? public\.reading_word_notes \(/)
+    assert.match(sql, /unique \(user_id, article_key, normalized_phrase\)/)
+    assert.match(sql, /jsonb_array_length\(related_phrases\) <= 20/)
+    assert.match(sql, /deleted_at timestamptz/)
+    assert.match(sql, /alter table public\.reading_word_notes enable row level security;/)
+    assert.match(sql, /create policy "users manage own reading word notes"/)
+    assert.match(sql, /reading_word_notes_user_article_idx/)
+    assert.match(sql, /reading_word_notes_touch_updated_at/)
+    assert.match(sql, /public\.reading_word_notes\s+to authenticated;/)
   }
 })
 

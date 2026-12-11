@@ -17,6 +17,9 @@
 | `POST /api/expressions` | Supabase session | 120 次/分钟/用户 | 分批导入或更新表达 |
 | `DELETE /api/expressions` | Supabase session | 120 次/分钟/用户 | 删除一条导入表达 |
 | `POST /api/expressions/generate` | Supabase session 或加密自带配置 | 12 次/分钟/主体（单进程） | 按短语生成导入字段 |
+| `GET /api/reading/word-notes?articleKey=` | Supabase session | 120 次/分钟/用户 | 当前语篇的阅读词组笔记 |
+| `PUT /api/reading/word-notes` | Supabase session | 120 次/分钟/用户 | 幂等写入一条阅读词组笔记 |
+| `DELETE /api/reading/word-notes?clientId=` | Supabase session | 120 次/分钟/用户 | 将阅读词组笔记标记为删除 |
 | `GET /api/account` | Supabase session | 10 次/小时/用户 | 导出当前用户全部云端数据 |
 | `DELETE /api/account` | Supabase session + 邮箱确认 | 5 次/小时/用户 | 删除账户并审计残留 |
 | `POST /api/memory-documents` | Supabase session | 60 次/分钟/用户 | 复习、跟读与表达学习向量记忆 |
@@ -51,8 +54,21 @@ OpenAI 兼容模型若因推理过程耗尽输出预算而返回 `finish_reason=
 | `memory-document` | `POST /api/memory-documents` | 60 次/分钟 |
 | `conversation-sync` | `/api/conversations` | 120 次/分钟 |
 | `expression-library` | `/api/expressions` | 120 次/分钟 |
+| `reading` | `/api/reading/articles`、`/api/reading/progress`、`/api/reading/word-notes` | 120 次/分钟 |
 | `account-export` | `GET /api/account` | 10 次/小时 |
 | `account-delete` | `DELETE /api/account` | 5 次/小时 |
+
+## 阅读词组笔记 `/api/reading/word-notes`
+
+阅读词组笔记是围绕当前词补充的可迁移表达，不进入 `expression_library_items`、学习记忆或向量库。所有接口使用 `{ "data": ... }` / `{ "error": { "code", "message" } }` 包裹。
+
+| Method | 请求 | 成功响应 |
+| --- | --- | --- |
+| GET | `?articleKey=<1-160 字符>` | `{ "data": { "cloudAvailable": true, "notes": [...] } }` |
+| PUT | `{ "note": ReadingWordNote }` | `{ "data": { "stored": true } }` |
+| DELETE | `?clientId=<1-160 字符>` | `{ "data": { "stored": true } }` |
+
+`ReadingWordNote` 的核心字段为 `clientId`、`articleKey`、`phrase`、`normalizedPhrase`、`relatedPhrases`、`sourceParagraphIndex`、`sourceSentenceIndex`、`createdAt`、`updatedAt`、`deletedAt`。`relatedPhrases` 最多 20 条，每条 `phrase` 不超过 120 字符，`translation` / `note` 不超过 300 字符；重复词组、身份不一致与超长字段返回 400。DELETE 写 `deleted_at` 墓碑，不物理删除。401 表示未登录，429 表示共用 `reading` 桶超限，503 表示认证服务不可用，502 表示数据库读写失败。演示模式返回 `cloudAvailable: false` 或 `stored: false`，本机写入不受影响。
 
 ## WebSocket `/v1/asr/stream`
 

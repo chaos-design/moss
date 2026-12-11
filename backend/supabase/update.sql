@@ -363,13 +363,36 @@ create table if not exists public.reading_progress (
   primary key (user_id, article_key)
 );
 
+create table if not exists public.reading_word_notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null check (char_length(client_id) between 1 and 160),
+  article_key text not null check (char_length(article_key) between 1 and 160),
+  phrase text not null check (char_length(phrase) between 1 and 120),
+  normalized_phrase text not null check (char_length(normalized_phrase) between 1 and 120),
+  translation text check (translation is null or char_length(translation) <= 300),
+  note text check (note is null or char_length(note) <= 300),
+  related_phrases jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(related_phrases) = 'array')
+    check (jsonb_array_length(related_phrases) <= 20),
+  source_paragraph_index integer not null default 0 check (source_paragraph_index >= 0),
+  source_sentence_index integer not null default 0 check (source_sentence_index >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  unique (user_id, article_key, normalized_phrase)
+);
+
 create index if not exists reading_user_articles_user_updated_idx
   on public.reading_user_articles (user_id, updated_at desc);
 create index if not exists reading_progress_user_updated_idx
   on public.reading_progress (user_id, updated_at desc);
+create index if not exists reading_word_notes_user_article_idx
+  on public.reading_word_notes (user_id, article_key, updated_at desc);
 
 alter table public.reading_user_articles enable row level security;
 alter table public.reading_progress enable row level security;
+alter table public.reading_word_notes enable row level security;
 drop policy if exists "users manage own reading articles" on public.reading_user_articles;
 create policy "users manage own reading articles"
   on public.reading_user_articles for all to authenticated
@@ -380,6 +403,11 @@ create policy "users manage own reading progress"
   on public.reading_progress for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop policy if exists "users manage own reading word notes" on public.reading_word_notes;
+create policy "users manage own reading word notes"
+  on public.reading_word_notes for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop trigger if exists reading_user_articles_touch_updated_at on public.reading_user_articles;
 create trigger reading_user_articles_touch_updated_at
@@ -388,6 +416,10 @@ for each row execute function public.touch_updated_at();
 drop trigger if exists reading_progress_touch_updated_at on public.reading_progress;
 create trigger reading_progress_touch_updated_at
 before update on public.reading_progress
+for each row execute function public.touch_updated_at();
+drop trigger if exists reading_word_notes_touch_updated_at on public.reading_word_notes;
+create trigger reading_word_notes_touch_updated_at
+before update on public.reading_word_notes
 for each row execute function public.touch_updated_at();
 
 revoke all on all tables in schema public from anon;
@@ -405,7 +437,8 @@ grant select, insert, update, delete on table
   public.learning_memory_documents,
   public.expression_library_items,
   public.reading_user_articles,
-  public.reading_progress
+  public.reading_progress,
+  public.reading_word_notes
 to authenticated;
 
 alter table public.rate_limit_buckets

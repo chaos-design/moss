@@ -80,3 +80,37 @@ export type ReadingSelection = {
   sourceSentence: string
   sourceTranslation: string
 }
+
+export type ReadingPanelTab = "words" | "sentences" | "stats"
+
+export type ReadingRelatedPhrase = {
+  phrase: string
+  translation?: string
+  note?: string
+  createdAt: string
+}
+
+/** 用户围绕当前词/词组补充的阅读笔记，不进入学习记忆或向量库。 */
+export type ReadingWordNote = {
+  clientId: string
+  articleKey: string
+  phrase: string
+  normalizedPhrase: string
+  translation?: string
+  note?: string
+  relatedPhrases: ReadingRelatedPhrase[]
+  sourceParagraphIndex: number
+  sourceSentenceIndex: number
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string
+}
+
+export type ReadingStats = {
+  pageParagraphs: number
+  pageSentences: number
+  bookParagraphs: number
+  bookSentences: number
+  uniqueVocabulary: number
+  markedExpressions: number
+}
