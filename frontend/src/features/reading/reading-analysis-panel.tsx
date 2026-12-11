@@ -5,7 +5,6 @@ import {
   EyeIcon,
   EyeOffIcon,
   MessagesSquareIcon,
-  MinusIcon,
   PlusIcon,
   SparklesIcon,
 } from "lucide-react"
@@ -16,15 +15,13 @@ import { ExpressionText } from "@/components/expression-text"
 import { useLearningMemory } from "@/components/learning-memory-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
-import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ReadingQuickImportSheet } from "@/features/reading/reading-quick-import"
 import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { expressionSceneCategoryLabels } from "@/lib/expression-library"
 import { createExpressionMemoryItemId } from "@/lib/memory"
-import { getReadingStats } from "@/lib/reading-page"
+import { getReadingStats, normalizeReadingPhrase } from "@/lib/reading-page"
 import { buildReadingSelection, matchPhraseToLibrary } from "@/lib/reading-selection"
 import type {
   ReadingArticle,
@@ -32,8 +29,15 @@ import type {
   ReadingProgress,
   ReadingSentence,
 } from "@/lib/reading-types"
+import { cn } from "@/lib/utils"
 
-/** 侧栏解析（R6/R7）：单词 / 句子 / 统计三页签；只有加入复习写学习事件。 */
+type PanelTabs = Array<{
+  value: ReadingPanelTab
+  label: string
+  icon?: typeof SparklesIcon
+}>
+
+/** 侧栏解析（R6/R7）：单词 / 句子 / 统计三页签；词条为紧凑卡片；只有加入复习写学习事件。 */
 export function ReadingAnalysisPanel({
   article,
   progress,
@@ -43,9 +47,7 @@ export function ReadingAnalysisPanel({
   activeTab,
   onTabChange,
   wordNotes,
-  fontSize,
-  onFontSizeChange,
-  onToggleHide,
+  panelTabs,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -55,9 +57,7 @@ export function ReadingAnalysisPanel({
   activeTab: ReadingPanelTab
   onTabChange: (tab: ReadingPanelTab) => void
   wordNotes: ReturnType<typeof useReadingWordNotes>
-  fontSize: number
-  onFontSizeChange: (updater: (size: number) => number) => void
-  onToggleHide: (hide: boolean) => void
+  panelTabs: PanelTabs
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
@@ -76,6 +76,12 @@ export function ReadingAnalysisPanel({
       })
     : null
   const stats = getReadingStats(article, progress, wordNotes.notes)
+  const wordOccurrences = countWordOccurrences(article, selectedWord)
+  const totalSentences = article.paragraphs.reduce(
+    (sum, paragraph) => sum + paragraph.sentences.length,
+    0,
+  )
+  const readRatio = totalSentences > 0 ? progress.readSentences.length / totalSentences : 0
 
   function addToReview() {
     if (!matchedItem) {
@@ -96,85 +102,70 @@ export function ReadingAnalysisPanel({
     )
   }
 
+  const vocabNote = selectedWord
+    ? sentence?.vocabulary.find(
+        (item) => normalizeReadingPhrase(item.text) === normalizeReadingPhrase(selectedWord),
+      )?.note
+    : undefined
+
   return (
     <aside className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
-      <div>
-        <p className="font-mono text-[10px] uppercase text-muted-foreground">Analysis</p>
-        <h2 className="mt-1 font-serif text-base font-semibold">逐句解析</h2>
-      </div>
-
-      <section className="flex flex-col gap-3 rounded-lg border p-3">
-        <p className="text-xs font-medium">阅读工具</p>
-        <Field>
-          <div className="flex items-center justify-between gap-3">
-            <FieldLabel htmlFor="reading-show-translation" className="text-xs">
-              显示译文
-            </FieldLabel>
-            <Switch
-              id="reading-show-translation"
-              checked={!progress.hideTranslation}
-              onCheckedChange={(checked) => onToggleHide(!checked)}
-            />
-          </div>
-          <FieldDescription className="mt-1 text-[11px]">
-            关闭后正文只显示英文，先自己读再对照。
-          </FieldDescription>
-        </Field>
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs">字号</p>
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="缩小字号"
-              onClick={() => onFontSizeChange((size) => Math.max(16, size - 1))}
-            >
-              <MinusIcon />
-            </Button>
-            <span className="w-8 text-center font-mono text-xs tabular-nums">{fontSize}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="放大字号"
-              onClick={() => onFontSizeChange((size) => Math.min(26, size + 1))}
-            >
-              <PlusIcon />
-            </Button>
-          </div>
-        </div>
-      </section>
-
       <Tabs
         value={activeTab}
         onValueChange={(value) => onTabChange(value as ReadingPanelTab)}
         className="gap-3"
       >
         <TabsList className="w-full" aria-label="解析分区">
-          <TabsTrigger value="words" className="flex-1">
-            单词
-          </TabsTrigger>
-          <TabsTrigger value="sentences" className="flex-1">
-            句子
-          </TabsTrigger>
-          <TabsTrigger value="stats" className="flex-1">
-            统计
-          </TabsTrigger>
+          {panelTabs.map(({ value, label, icon: Icon }) => (
+            <TabsTrigger key={value} value={value} className="flex-1 gap-1">
+              {Icon ? <Icon className="size-3.5" aria-hidden="true" /> : null}
+              {label}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
         <TabsContent value="words" className="flex flex-col gap-3">
           {selectedWord ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <p className="font-serif text-lg font-semibold">{selectedWord}</p>
-                <Badge variant={matchedItem ? "secondary" : "outline"}>
-                  {matchedItem ? "词库命中" : "词库未收录"}
+            <div className="flex flex-col gap-3 rounded-lg border p-3">
+              <div className="flex items-baseline gap-2">
+                <span
+                  className="size-1.5 shrink-0 translate-y-1 rounded-full bg-primary"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 flex-1 break-words font-serif text-base font-semibold">
+                  {selectedWord}
+                </p>
+                {wordOccurrences > 0 ? (
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                    ×{wordOccurrences}
+                  </span>
+                ) : null}
+                <Badge variant={matchedItem ? "secondary" : "outline"} className="shrink-0">
+                  {matchedItem ? "词库命中" : "未收录"}
                 </Badge>
               </div>
+              <p className="text-xs leading-5 text-muted-foreground">
+                {matchedItem?.meaning ?? vocabNote ?? "点选正文词组后展示释义与用法。"}
+              </p>
+              <div>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>本书阅读进度</span>
+                  <span className="font-mono tabular-nums">{Math.round(readRatio * 100)}%</span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${Math.round(readRatio * 100)}%` }}
+                    role="progressbar"
+                    aria-valuenow={Math.round(readRatio * 100)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="本书阅读进度"
+                  />
+                </div>
+              </div>
               {matchedItem ? (
-                <div className="flex flex-col gap-3 text-sm">
-                  <p className="font-medium">{matchedItem.meaning}</p>
+                <div className="flex flex-col gap-2.5 text-sm">
                   {matchedItem.why ? (
                     <InfoRow label="组合推理">{matchedItem.why}</InfoRow>
                   ) : null}
@@ -217,36 +208,15 @@ export function ReadingAnalysisPanel({
                       ) : null}
                     </blockquote>
                   ) : null}
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" onClick={addToReview}>
-                      <PlusIcon data-icon="inline-start" />
-                      加入复习
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => router.push("/workspace/conversation")}
-                    >
-                      <MessagesSquareIcon data-icon="inline-start" />
-                      带入会话
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => router.push("/workspace/expressions")}
-                    >
-                      <BookOpenCheckIcon data-icon="inline-start" />
-                      去表达库
-                    </Button>
-                  </div>
                 </div>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  <p className="text-xs text-muted-foreground">
-                    词库没有收录。可生成候选字段并确认导入个人表达库。
-                  </p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {matchedItem ? (
+                  <Button type="button" size="sm" onClick={addToReview}>
+                    <PlusIcon data-icon="inline-start" />
+                    加入复习
+                  </Button>
+                ) : (
                   <Button
                     type="button"
                     size="sm"
@@ -256,8 +226,26 @@ export function ReadingAnalysisPanel({
                     <SparklesIcon data-icon="inline-start" />
                     快速导入表达库
                   </Button>
-                </div>
-              )}
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => router.push("/workspace/conversation")}
+                >
+                  <MessagesSquareIcon data-icon="inline-start" />
+                  带入会话
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => router.push("/workspace/expressions")}
+                >
+                  <BookOpenCheckIcon data-icon="inline-start" />
+                  去表达库
+                </Button>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -333,6 +321,24 @@ export function ReadingAnalysisPanel({
   )
 }
 
+function countWordOccurrences(article: ReadingArticle, word: string): number {
+  const key = normalizeReadingPhrase(word)
+  if (!key) {
+    return 0
+  }
+  let count = 0
+  for (const paragraph of article.paragraphs) {
+    for (const sentence of paragraph.sentences) {
+      for (const token of normalizeReadingPhrase(sentence.english).split(" ")) {
+        if (token === key) {
+          count += 1
+        }
+      }
+    }
+  }
+  return count
+}
+
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-md border bg-muted/30 p-2">
@@ -346,7 +352,7 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
   return (
     <div>
       <p className="text-xs font-medium">{label}</p>
-      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{children}</p>
+      <p className={cn("mt-0.5 text-xs leading-5 text-muted-foreground")}>{children}</p>
     </div>
   )
 }

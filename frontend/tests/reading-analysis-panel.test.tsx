@@ -60,6 +60,12 @@ import type {
   ReadingSentence,
 } from "@/lib/reading-types"
 
+const panelTabs = [
+  { value: "words" as const, label: "单词" },
+  { value: "sentences" as const, label: "句子" },
+  { value: "stats" as const, label: "统计" },
+]
+
 const article: ReadingArticle = {
   articleKey: "a",
   title: "A",
@@ -130,9 +136,7 @@ function Harness({ initialTab = "words" }: { initialTab?: ReadingPanelTab }) {
       activeTab={tab}
       onTabChange={setTab}
       wordNotes={wordNotes()}
-      fontSize={19}
-      onFontSizeChange={() => undefined}
-      onToggleHide={() => undefined}
+      panelTabs={panelTabs}
     />
   )
 }

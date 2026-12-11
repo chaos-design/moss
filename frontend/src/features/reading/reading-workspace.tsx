@@ -4,17 +4,20 @@ import {
   BookOpenIcon,
   BookOpenTextIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   Columns2Icon,
   ExternalLinkIcon,
   LoaderCircleIcon,
+  MessagesSquareIcon,
   ScrollTextIcon,
+  SettingsIcon,
+  SparklesIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 import { useAuth } from "@/components/auth-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ReadingAnalysisPanel } from "@/features/reading/reading-analysis-panel"
 import { ReadingBookView } from "@/features/reading/reading-book-view"
 import { ReadingImportPanel } from "@/features/reading/reading-import-panel"
@@ -24,8 +27,15 @@ import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { getPageCount, getPageIndex, getParagraphIndexForPage } from "@/lib/reading-page"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
+import { cn } from "@/lib/utils"
 
-/** 单篇阅读工作区：三视图正文 + 三页签解析；同一路由内完成全部阅读交互。 */
+const panelTabs: Array<{ value: ReadingPanelTab; label: string; icon: typeof SparklesIcon }> = [
+  { value: "words", label: "单词", icon: SparklesIcon },
+  { value: "sentences", label: "句子", icon: MessagesSquareIcon },
+  { value: "stats", label: "统计", icon: BookOpenIcon },
+]
+
+/** 单篇阅读工作区：三视图正文 + 顶部单行工具栏 + 右侧三页签解析。 */
 export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const router = useRouter()
   const { user } = useAuth()
@@ -40,10 +50,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const [importOpen, setImportOpen] = useState(false)
 
   const totalParagraphs = article?.paragraphs.length ?? 0
-  const pageCount = useMemo(
-    () => (progress ? getPageCount(progress.view, totalParagraphs) : 1),
-    [progress, totalParagraphs],
-  )
   const pageIndex = useMemo(
     () =>
       progress ? getPageIndex(progress.view, progress.paragraphIndex, totalParagraphs) : 0,
@@ -105,46 +111,24 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon-sm"
+          aria-label="语篇列表"
           onClick={() => router.push("/workspace/reading")}
         >
-          <ChevronLeftIcon data-icon="inline-start" />
-          语篇列表
+          <ChevronLeftIcon />
         </Button>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="secondary">{article.cefrLevel}</Badge>
-          <Badge variant="outline">{article.category}</Badge>
-          {article.source === "external" ? (
-            <Badge variant="outline">{article.sourceLabel ?? "外部来源"}</Badge>
-          ) : null}
-          <Badge variant="outline">{user ? "已登录" : "本机"}</Badge>
-        </div>
-      </div>
+        <h1 className="min-w-0 flex-1 truncate font-serif text-base font-semibold">
+          {article.title}
+        </h1>
+        <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">
+          {article.cefrLevel} · {article.category}
+        </Badge>
 
-      <div>
-        <h1 className="font-serif text-2xl font-semibold">{article.title}</h1>
-        {article.summary ? (
-          <p className="mt-1 text-sm text-muted-foreground">{article.summary}</p>
-        ) : null}
-        {article.sourceUrl ? (
-          <a
-            href={article.sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ExternalLinkIcon aria-hidden="true" />
-            查看原链接
-          </a>
-        ) : null}
-      </div>
-
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-2 py-1.5">
-        <fieldset className="flex min-w-0 flex-wrap items-center gap-1">
+        <fieldset className="flex shrink-0 items-center rounded-lg border bg-card p-0.5">
           <legend className="sr-only">阅读视图</legend>
           <Button
             type="button"
@@ -177,7 +161,8 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             双页
           </Button>
         </fieldset>
-        <div className="flex items-center gap-2">
+
+        <div className="flex shrink-0 items-center gap-1">
           {isPaged ? (
             <>
               <Button
@@ -190,37 +175,114 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
               >
                 <ChevronLeftIcon />
               </Button>
-              <span className="min-w-20 text-center font-mono text-xs tabular-nums">
-                {pageIndex + 1} / {pageCount}
+              <span className="min-w-16 text-center font-mono text-xs tabular-nums">
+                {pageIndex + 1} / {getPageCount(currentView, totalParagraphs)}
               </span>
               <Button
                 type="button"
                 size="icon-sm"
                 variant="ghost"
                 aria-label="下一页"
-                disabled={pageIndex >= pageCount - 1}
+                disabled={pageIndex >= getPageCount(currentView, totalParagraphs) - 1}
                 onClick={() => changePage(1)}
               >
-                <ChevronRightIcon />
+                <ChevronLeftIcon className="rotate-180" />
               </Button>
-              {progress.view === "paired" ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setPairedLayout(prefs.pairedLayout === "balanced" ? "compact" : "balanced")
-                  }
-                >
-                  {prefs.pairedLayout === "balanced" ? "紧凑双页" : "宽松双页"}
-                </Button>
-              ) : null}
             </>
-          ) : (
-            <span className="font-mono text-xs text-muted-foreground">连续阅读</span>
-          )}
+          ) : null}
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button type="button" size="icon-sm" variant="ghost" aria-label="阅读设置" />
+              }
+            >
+              <SettingsIcon />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 p-3" aria-label="阅读设置">
+              <p className="text-xs font-medium">阅读设置</p>
+              <div className="mt-2 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">字号</span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="缩小字号"
+                      onClick={() => setFontSize(Math.max(16, prefs.fontSize - 1))}
+                    >
+                      <span className="text-sm">A-</span>
+                    </Button>
+                    <span className="w-8 text-center font-mono text-xs tabular-nums">
+                      {prefs.fontSize}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="放大字号"
+                      onClick={() => setFontSize(Math.min(26, prefs.fontSize + 1))}
+                    >
+                      <span className="text-sm">A+</span>
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">显示译文</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={progress.hideTranslation ? "ghost" : "secondary"}
+                    onClick={() => hideTranslation(!progress.hideTranslation)}
+                  >
+                    {progress.hideTranslation ? "关" : "开"}
+                  </Button>
+                </div>
+                {progress.view === "paired" ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">双页密度</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setPairedLayout(
+                          prefs.pairedLayout === "balanced" ? "compact" : "balanced",
+                        )
+                      }
+                    >
+                      {prefs.pairedLayout === "balanced" ? "宽松" : "紧凑"}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </PopoverContent>
+          </Popover>
+          <span
+            className={cn(
+              "hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] sm:inline-block",
+              user ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground",
+            )}
+          >
+            {user ? "已登录" : "本机"}
+          </span>
         </div>
       </div>
+
+      {article.summary ? (
+        <p className="text-sm leading-6 text-muted-foreground">{article.summary}</p>
+      ) : null}
+      {article.sourceUrl ? (
+        <a
+          href={article.sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <ExternalLinkIcon aria-hidden="true" />
+          查看原链接
+        </a>
+      ) : null}
 
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <ReadingBookView
@@ -240,11 +302,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           activeTab={prefs.panelTab}
           onTabChange={(tab: ReadingPanelTab) => setPanelTab(tab)}
           wordNotes={wordNotes}
-          fontSize={prefs.fontSize}
-          onFontSizeChange={(updater: (size: number) => number) =>
-            setFontSize(updater(prefs.fontSize))
-          }
-          onToggleHide={hideTranslation}
+          panelTabs={panelTabs}
         />
       </div>
 
