@@ -221,6 +221,54 @@ create table public.expression_library_items (
   unique (user_id, scene_category, normalized_phrase)
 );
 
+create table public.reading_user_articles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null check (char_length(client_id) between 1 and 160),
+  title text not null check (char_length(title) between 1 and 200),
+  source text not null default 'imported' check (source in ('builtin', 'imported', 'external')),
+  cefr_level text not null check (cefr_level in ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
+  category text not null check (char_length(category) between 1 and 40),
+  tags jsonb not null default '[]'::jsonb check (jsonb_typeof(tags) = 'array'),
+  summary text check (summary is null or char_length(summary) <= 500),
+  source_label text check (source_label is null or char_length(source_label) between 1 and 80),
+  source_url text check (source_url is null or char_length(source_url) between 1 and 500),
+  paragraphs jsonb not null check (jsonb_typeof(paragraphs) = 'array'),
+  estimated_minutes integer not null default 1 check (estimated_minutes between 1 and 240),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, client_id)
+);
+
+create table public.reading_progress (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  article_key text not null check (char_length(article_key) between 1 and 160),
+  state jsonb not null check (jsonb_typeof(state) = 'object'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, article_key)
+);
+
+create table public.reading_word_notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null check (char_length(client_id) between 1 and 160),
+  article_key text not null check (char_length(article_key) between 1 and 160),
+  phrase text not null check (char_length(phrase) between 1 and 120),
+  normalized_phrase text not null check (char_length(normalized_phrase) between 1 and 120),
+  translation text check (translation is null or char_length(translation) <= 300),
+  note text check (note is null or char_length(note) <= 300),
+  related_phrases jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(related_phrases) = 'array')
+    check (jsonb_array_length(related_phrases) <= 20),
+  source_paragraph_index integer not null default 0 check (source_paragraph_index >= 0),
+  source_sentence_index integer not null default 0 check (source_sentence_index >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  unique (user_id, article_key, normalized_phrase)
+);
+
 create table public.account_deletion_audits (
   id uuid primary key default gen_random_uuid(),
   user_fingerprint text not null check (char_length(user_fingerprint) = 64),
@@ -244,6 +292,7 @@ create table public.rate_limit_buckets (
       'conversation-generate',
       'conversation-sync',
       'expression-library',
+      'reading',
       'memory-document',
       'rls-validation',
       'translation'
@@ -277,6 +326,12 @@ create index learning_memory_documents_embedding_idx
   using hnsw (embedding extensions.vector_cosine_ops);
 create index expression_library_items_user_category_idx
   on public.expression_library_items (user_id, scene_category, updated_at desc);
+create index reading_user_articles_user_updated_idx
+  on public.reading_user_articles (user_id, updated_at desc);
+create index reading_progress_user_updated_idx
+  on public.reading_progress (user_id, updated_at desc);
+create index reading_word_notes_user_article_idx
+  on public.reading_word_notes (user_id, article_key, updated_at desc);
 
 alter table public.profiles enable row level security;
 alter table public.learning_nodes enable row level security;
@@ -291,6 +346,9 @@ alter table public.learning_events enable row level security;
 alter table public.learning_memory_snapshots enable row level security;
 alter table public.learning_memory_documents enable row level security;
 alter table public.expression_library_items enable row level security;
+alter table public.reading_user_articles enable row level security;
+alter table public.reading_progress enable row level security;
+alter table public.reading_word_notes enable row level security;
 alter table public.account_deletion_audits enable row level security;
 alter table public.rate_limit_buckets enable row level security;
 
@@ -359,6 +417,18 @@ create policy "users manage own expression library"
   on public.expression_library_items for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+create policy "users manage own reading articles"
+  on public.reading_user_articles for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+create policy "users manage own reading progress"
+  on public.reading_progress for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+create policy "users manage own reading word notes"
+  on public.reading_word_notes for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 revoke all on all tables in schema public from anon;
 grant select on table public.learning_nodes, public.scenes to authenticated;
@@ -373,7 +443,10 @@ grant select, insert, update, delete on table
   public.learning_events,
   public.learning_memory_snapshots,
   public.learning_memory_documents,
-  public.expression_library_items
+  public.expression_library_items,
+  public.reading_user_articles,
+  public.reading_progress,
+  public.reading_word_notes
 to authenticated;
 revoke all on all sequences in schema public from anon;
 grant usage, select on all sequences in schema public to authenticated;
@@ -416,6 +489,18 @@ for each row execute function public.touch_updated_at();
 
 create trigger expression_library_items_touch_updated_at
 before update on public.expression_library_items
+for each row execute function public.touch_updated_at();
+
+create trigger reading_user_articles_touch_updated_at
+before update on public.reading_user_articles
+for each row execute function public.touch_updated_at();
+
+create trigger reading_progress_touch_updated_at
+before update on public.reading_progress
+for each row execute function public.touch_updated_at();
+
+create trigger reading_word_notes_touch_updated_at
+before update on public.reading_word_notes
 for each row execute function public.touch_updated_at();
 
 create or replace function public.check_rate_limit(
@@ -461,6 +546,7 @@ begin
       when 'conversation-generate' then 20
       when 'conversation-sync' then 120
       when 'expression-library' then 120
+      when 'reading' then 60
       when 'memory-document' then 60
       when 'rls-validation' then 2
       when 'translation' then 30

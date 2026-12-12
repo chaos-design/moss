@@ -320,3 +320,238 @@ revoke execute on function public.check_rate_limit(text)
   from public, anon;
 grant execute on function public.check_rate_limit(text)
   to authenticated;
+
+-- 在线阅读（issue #12）：导入语篇与阅读进度的云端表，按用户 RLS 隔离。
+create table if not exists public.reading_user_articles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null check (char_length(client_id) between 1 and 160),
+  title text not null check (char_length(title) between 1 and 200),
+  source text not null default 'imported' check (source in ('builtin', 'imported', 'external')),
+  cefr_level text not null check (cefr_level in ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
+  category text not null check (char_length(category) between 1 and 40),
+  tags jsonb not null default '[]'::jsonb check (jsonb_typeof(tags) = 'array'),
+  summary text check (summary is null or char_length(summary) <= 500),
+  source_label text check (source_label is null or char_length(source_label) between 1 and 80),
+  source_url text check (source_url is null or char_length(source_url) between 1 and 500),
+  paragraphs jsonb not null check (jsonb_typeof(paragraphs) = 'array'),
+  estimated_minutes integer not null default 1 check (estimated_minutes between 1 and 240),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, client_id)
+);
+
+-- 外部来源（BBC 等）：放宽 source 取值并补出出处列；对既有实例保持幂等。
+alter table public.reading_user_articles
+  drop constraint if exists reading_user_articles_source_check;
+alter table public.reading_user_articles
+  add constraint reading_user_articles_source_check
+  check (source in ('builtin', 'imported', 'external'));
+alter table public.reading_user_articles
+  add column if not exists source_label text
+  check (source_label is null or char_length(source_label) between 1 and 80);
+alter table public.reading_user_articles
+  add column if not exists source_url text
+  check (source_url is null or char_length(source_url) between 1 and 500);
+
+create table if not exists public.reading_progress (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  article_key text not null check (char_length(article_key) between 1 and 160),
+  state jsonb not null check (jsonb_typeof(state) = 'object'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, article_key)
+);
+
+create table if not exists public.reading_word_notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null check (char_length(client_id) between 1 and 160),
+  article_key text not null check (char_length(article_key) between 1 and 160),
+  phrase text not null check (char_length(phrase) between 1 and 120),
+  normalized_phrase text not null check (char_length(normalized_phrase) between 1 and 120),
+  translation text check (translation is null or char_length(translation) <= 300),
+  note text check (note is null or char_length(note) <= 300),
+  related_phrases jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(related_phrases) = 'array')
+    check (jsonb_array_length(related_phrases) <= 20),
+  source_paragraph_index integer not null default 0 check (source_paragraph_index >= 0),
+  source_sentence_index integer not null default 0 check (source_sentence_index >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  unique (user_id, article_key, normalized_phrase)
+);
+
+create index if not exists reading_user_articles_user_updated_idx
+  on public.reading_user_articles (user_id, updated_at desc);
+create index if not exists reading_progress_user_updated_idx
+  on public.reading_progress (user_id, updated_at desc);
+create index if not exists reading_word_notes_user_article_idx
+  on public.reading_word_notes (user_id, article_key, updated_at desc);
+
+alter table public.reading_user_articles enable row level security;
+alter table public.reading_progress enable row level security;
+alter table public.reading_word_notes enable row level security;
+drop policy if exists "users manage own reading articles" on public.reading_user_articles;
+create policy "users manage own reading articles"
+  on public.reading_user_articles for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+drop policy if exists "users manage own reading progress" on public.reading_progress;
+create policy "users manage own reading progress"
+  on public.reading_progress for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+drop policy if exists "users manage own reading word notes" on public.reading_word_notes;
+create policy "users manage own reading word notes"
+  on public.reading_word_notes for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop trigger if exists reading_user_articles_touch_updated_at on public.reading_user_articles;
+create trigger reading_user_articles_touch_updated_at
+before update on public.reading_user_articles
+for each row execute function public.touch_updated_at();
+drop trigger if exists reading_progress_touch_updated_at on public.reading_progress;
+create trigger reading_progress_touch_updated_at
+before update on public.reading_progress
+for each row execute function public.touch_updated_at();
+drop trigger if exists reading_word_notes_touch_updated_at on public.reading_word_notes;
+create trigger reading_word_notes_touch_updated_at
+before update on public.reading_word_notes
+for each row execute function public.touch_updated_at();
+
+revoke all on all tables in schema public from anon;
+grant select on table public.learning_nodes, public.scenes to authenticated;
+grant select, insert, update, delete on table
+  public.profiles,
+  public.conversations,
+  public.conversation_messages,
+  public.learning_progress,
+  public.issue_records,
+  public.review_items,
+  public.shadowing_attempts,
+  public.learning_events,
+  public.learning_memory_snapshots,
+  public.learning_memory_documents,
+  public.expression_library_items,
+  public.reading_user_articles,
+  public.reading_progress,
+  public.reading_word_notes
+to authenticated;
+
+alter table public.rate_limit_buckets
+  drop constraint if exists rate_limit_buckets_bucket_check;
+alter table public.rate_limit_buckets
+  add constraint rate_limit_buckets_bucket_check check (
+    bucket in (
+      'account-delete',
+      'account-export',
+      'conversation-generate',
+      'conversation-sync',
+      'expression-library',
+      'reading',
+      'memory-document',
+      'rls-validation',
+      'translation'
+    )
+  );
+
+drop function if exists public.check_rate_limit(text);
+create or replace function public.check_rate_limit(
+  p_bucket text
+)
+returns table (
+  limited boolean,
+  remaining integer,
+  reset_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_user_id uuid;
+  request_time timestamptz := now();
+  bucket_limit integer;
+  window_seconds integer;
+  result_count integer;
+  result_window_started_at timestamptz;
+begin
+  current_user_id := (select auth.uid());
+  if current_user_id is null then
+    raise exception 'authentication required';
+  end if;
+  if p_bucket not in (
+    'account-delete',
+    'account-export',
+    'conversation-generate',
+    'conversation-sync',
+    'expression-library',
+    'reading',
+    'memory-document',
+    'rls-validation',
+    'translation'
+  ) then
+    raise exception 'invalid rate limit bucket';
+  end if;
+
+  select
+    case p_bucket
+      when 'account-delete' then 5
+      when 'account-export' then 10
+      when 'conversation-generate' then 20
+      when 'conversation-sync' then 120
+      when 'expression-library' then 120
+      when 'reading' then 60
+      when 'memory-document' then 60
+      when 'rls-validation' then 2
+      when 'translation' then 30
+    end,
+    case
+      when p_bucket in ('account-delete', 'account-export') then 3600
+      when p_bucket = 'rls-validation' then 1
+      else 60
+    end
+  into bucket_limit, window_seconds;
+
+  insert into public.rate_limit_buckets as rate_limit (
+    user_id,
+    bucket,
+    request_count,
+    window_started_at
+  )
+  values (
+    current_user_id,
+    p_bucket,
+    1,
+    request_time
+  )
+  on conflict (user_id, bucket) do update
+  set
+    request_count = case
+      when rate_limit.window_started_at + make_interval(secs => window_seconds) <= request_time
+        then 1
+      else least(rate_limit.request_count + 1, bucket_limit + 1)
+    end,
+    window_started_at = case
+      when rate_limit.window_started_at + make_interval(secs => window_seconds) <= request_time
+        then request_time
+      else rate_limit.window_started_at
+    end
+  returning request_count, window_started_at
+  into result_count, result_window_started_at;
+
+  return query
+  select
+    result_count > bucket_limit,
+    greatest(bucket_limit - result_count, 0),
+    result_window_started_at + make_interval(secs => window_seconds);
+end;
+$$;
+
+revoke execute on function public.check_rate_limit(text)
+  from public, anon;
+grant execute on function public.check_rate_limit(text)
+  to authenticated;
