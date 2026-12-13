@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { isValidModelEndpoint } from "@/lib/model-config"
 
 export type AiProviderApiType = "anthropic-messages" | "chat-completions" | "custom"
@@ -60,18 +62,8 @@ function isAiModelService(value: unknown): value is AiModelService {
   )
 }
 
-/** 解析 `AI_MODEL_SERVICES`（Vercel JSON 数组），非法条目静默丢弃。 */
-export function parseAiModelServices(): AiModelService[] {
-  const raw = normalizeEnvironmentValue(process.env.AI_MODEL_SERVICES)
-  if (!raw) {
-    return []
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return []
-  }
+/** 把已解析的 JSON 值规整为服务数组；非法条目静默丢弃。 */
+function parseModelServicesJson(parsed: unknown): AiModelService[] {
   if (!Array.isArray(parsed)) {
     return []
   }
@@ -84,12 +76,56 @@ export function parseAiModelServices(): AiModelService[] {
   }))
 }
 
+/** 解析 `AI_MODEL_SERVICES`（JSON 数组环境变量），非法条目静默丢弃。 */
+export function parseAiModelServices(): AiModelService[] {
+  const raw = normalizeEnvironmentValue(process.env.AI_MODEL_SERVICES)
+  if (!raw) {
+    return []
+  }
+  try {
+    return parseModelServicesJson(JSON.parse(raw))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * 本地模型服务文件路径：`LOCAL_MODEL_SERVICES_FILE` 覆盖，缺省为工作目录下的
+ * `.local/model-services.json`。该文件不入 Git，供维护者在不写 `.env` 的情况下
+ * 配置多服务；格式与 `AI_MODEL_SERVICES` 相同（JSON 数组）。
+ */
+export function getLocalModelServicesPath(): string {
+  const override = normalizeEnvironmentValue(process.env.LOCAL_MODEL_SERVICES_FILE)
+  return override ?? join(process.cwd(), ".local", "model-services.json")
+}
+
+/** 读取本地模型服务文件；缺失、不可读或非法 JSON 一律返回空数组，不抛错。 */
+export function readLocalModelServices(): AiModelService[] {
+  const path = getLocalModelServicesPath()
+  if (!existsSync(path)) {
+    return []
+  }
+  let content: string
+  try {
+    content = readFileSync(path, "utf8")
+  } catch {
+    return []
+  }
+  try {
+    return parseModelServicesJson(JSON.parse(content))
+  } catch {
+    return []
+  }
+}
+
 /**
  * `AI_DEFAULT_MODEL_SERVICE` 按 name 选择默认服务；未设置或名字不存在时取第一个。
- * 配置了服务列表但 AI_BASE_URL 等旧变量同时存在时，服务列表优先。
+ * 服务来源优先级：`AI_MODEL_SERVICES` 环境变量 → 本地服务文件 → （空）；
+ * 都没有时才回退到 `AI_BASE_URL` 等旧变量。
  */
 export function getDefaultAiModelService(): AiModelService | null {
-  const services = parseAiModelServices()
+  const envServices = parseAiModelServices()
+  const services = envServices.length > 0 ? envServices : readLocalModelServices()
   if (services.length === 0) {
     return null
   }
