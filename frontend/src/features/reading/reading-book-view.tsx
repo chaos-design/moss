@@ -1,14 +1,6 @@
 "use client"
 
-import {
-  BookOpenIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CopyIcon,
-  HeartIcon,
-  PencilIcon,
-  Volume2Icon,
-} from "lucide-react"
+import { BookOpenIcon, CopyIcon, HeartIcon, PencilIcon, Volume2Icon } from "lucide-react"
 import { useMemo, useState } from "react"
 import type { ReaderAnnotation } from "@/features/reading/use-reading-prefs"
 import { type DictionaryEntry, lookupReaderDictionary } from "@/lib/reader-dictionary"
@@ -103,9 +95,6 @@ export function ReadingBookView({
   return (
     <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col px-6 py-6 sm:px-10 sm:py-10">
       <div className="relative flex min-h-[70svh] flex-1 items-stretch">
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-1">
-          <BookEdge direction="prev" />
-        </div>
         <div
           className={cn(
             "grid min-w-0 flex-1 rounded-lg border bg-[var(--reader-surface)] p-7 shadow-[0_18px_50px_-30px_rgba(0,0,0,0.65)] sm:p-10",
@@ -131,24 +120,11 @@ export function ReadingBookView({
             ) : null}
           </fieldset>
         </div>
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center pr-1">
-          <BookEdge direction="next" />
-        </div>
       </div>
       <p className="mt-5 text-center font-mono text-[11px] tabular-nums text-[var(--reader-muted)]">
         {pageIndex + 1} / {pageCount}
       </p>
     </div>
-  )
-}
-
-function BookEdge({ direction }: { direction: "prev" | "next" }) {
-  const Icon = direction === "prev" ? ChevronLeftIcon : ChevronRightIcon
-  return (
-    <span className="pointer-events-auto flex size-7 items-center justify-center rounded-full border border-[var(--reader-border)] bg-[var(--reader-surface)] text-[var(--reader-muted)] shadow-sm">
-      <Icon className="size-4" aria-hidden="true" />
-      <span className="sr-only">{direction === "prev" ? "上一页" : "下一页"}</span>
-    </span>
   )
 }
 

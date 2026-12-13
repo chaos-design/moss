@@ -2,7 +2,7 @@
 
 import { BookOpenTextIcon, LoaderCircleIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ReaderToolbar } from "@/features/reading/reader-toolbar"
 import { ReadingAnalysisPanel } from "@/features/reading/reading-analysis-panel"
@@ -11,7 +11,6 @@ import { useReadingArticles } from "@/features/reading/use-reading-articles"
 import { useReadingPrefs } from "@/features/reading/use-reading-prefs"
 import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
-import { getPageCount, getPageIndex } from "@/lib/reading-page"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
 
 const panelTabs: Array<{ value: ReadingPanelTab; label: string }> = [
@@ -25,24 +24,12 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const router = useRouter()
   const { articles } = useReadingArticles()
   const article: ReadingArticle | undefined = articles.find((a) => a.articleKey === articleKey)
-  const { progress, mark, hideTranslation, setView, goto, bookmark } =
-    useReadingState(articleKey)
+  const { progress, mark, hideTranslation, setView, bookmark } = useReadingState(articleKey)
   const { prefs, updatePrefs, setPanelTab } = useReadingPrefs()
   const wordNotes = useReadingWordNotes(articleKey)
   const [selectedWord, setSelectedWord] = useState("")
   const [selectedSentence, setSelectedSentence] = useState<ReadingSentence | null>(null)
   const [selectedParagraphIndex, setSelectedParagraphIndex] = useState(0)
-
-  const totalParagraphs = article?.paragraphs.length ?? 0
-  const pageIndex = useMemo(
-    () =>
-      progress ? getPageIndex(progress.view, progress.paragraphIndex, totalParagraphs) : 0,
-    [progress, totalParagraphs],
-  )
-  const pageCount = useMemo(
-    () => (progress ? getPageCount(progress.view, totalParagraphs) : 1),
-    [progress, totalParagraphs],
-  )
 
   if (!progress) {
     return (
@@ -81,12 +68,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     mark(`${article?.category ?? "通用"}:${word.toLocaleLowerCase()}`)
   }
 
-  function changePage(delta: number) {
-    const target = Math.max(0, Math.min(pageCount - 1, pageIndex + delta))
-    const size = currentProgress.view === "paired" ? 2 : 1
-    goto(target * size, 0)
-  }
-
   function toggleBookmark() {
     bookmark(currentProgress.paragraphIndex)
   }
@@ -111,23 +92,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
       />
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <main
-          className="reader-scrollbar relative min-h-[52svh] min-w-0 flex-1 overflow-y-auto lg:min-h-0"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowLeft") changePage(-1)
-            if (event.key === "ArrowRight") changePage(1)
-          }}
-          tabIndex={-1}
-        >
-          {progress.view !== "scroll" ? (
-            <div className="pointer-events-none fixed inset-y-0 left-0 z-10 hidden items-center pl-3 lg:flex">
-              <PageButton
-                direction="prev"
-                disabled={pageIndex <= 0}
-                onClick={() => changePage(-1)}
-              />
-            </div>
-          ) : null}
+        <main className="reader-scrollbar relative min-h-[52svh] min-w-0 flex-1 overflow-y-auto lg:min-h-0">
           <ReadingBookView
             article={article}
             progress={progress}
@@ -141,15 +106,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             phraseHighlight={prefs.phraseHighlight}
             pairedLayout={prefs.pairedLayout}
           />
-          {progress.view !== "scroll" ? (
-            <div className="pointer-events-none fixed inset-y-0 right-[212px] z-10 hidden items-center pr-3 lg:flex">
-              <PageButton
-                direction="next"
-                disabled={pageIndex >= pageCount - 1}
-                onClick={() => changePage(1)}
-              />
-            </div>
-          ) : null}
         </main>
 
         <ReadingAnalysisPanel
@@ -166,36 +122,5 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
         />
       </div>
     </div>
-  )
-}
-
-function PageButton({
-  direction,
-  disabled,
-  onClick,
-}: {
-  direction: "prev" | "next"
-  disabled: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={direction === "prev" ? "上一页" : "下一页"}
-      onClick={onClick}
-      disabled={disabled}
-      className="pointer-events-auto flex size-8 items-center justify-center rounded-full border bg-[var(--reader-surface)] text-[var(--reader-muted)] shadow-sm disabled:opacity-30"
-      style={{ borderColor: "var(--reader-border)" }}
-    >
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-        <path
-          d={direction === "prev" ? "M9 2 4 7l5 5" : "M5 2l5 5-5 5"}
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
   )
 }
