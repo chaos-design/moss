@@ -93,7 +93,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
 
   return (
     <div
-      className="reader-root flex h-svh min-h-[560px] flex-col overflow-hidden"
+      className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden"
       data-reader-theme={prefs.theme}
     >
       <ReaderToolbar

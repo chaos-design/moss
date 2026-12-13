@@ -14,7 +14,6 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ExpressionText } from "@/components/expression-text"
 import { useLearningMemory } from "@/components/learning-memory-provider"
-import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ReaderMascot } from "@/features/reading/reader-mascot"
 import { ReadingQuickImportSheet } from "@/features/reading/reading-quick-import"
@@ -248,43 +247,42 @@ export function ReadingAnalysisPanel({
               ) : null}
               <div className="flex flex-wrap gap-1.5">
                 {matchedItem ? (
-                  <Button
+                  <button
                     type="button"
-                    size="sm"
-                    className="h-7 text-[11px]"
+                    className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] font-medium text-white"
+                    style={{ background: "var(--reader-accent)" }}
                     onClick={addToReview}
                   >
                     加入复习
-                  </Button>
+                  </button>
                 ) : (
-                  <Button
+                  <button
                     type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-[11px]"
+                    className="inline-flex h-7 items-center rounded-md border px-2.5 text-[11px]"
+                    style={{
+                      borderColor: "var(--reader-accent)",
+                      color: "var(--reader-accent)",
+                      background: "var(--reader-accent-soft)",
+                    }}
                     onClick={() => setImportOpen(true)}
                   >
                     快速导入表达库
-                  </Button>
+                  </button>
                 )}
-                <Button
+                <button
                   type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 text-[11px]"
+                  className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
                   onClick={() => router.push("/workspace/conversation")}
                 >
                   带入会话
-                </Button>
-                <Button
+                </button>
+                <button
                   type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 text-[11px]"
+                  className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
                   onClick={() => router.push("/workspace/expressions")}
                 >
                   去表达库
-                </Button>
+                </button>
               </div>
             </section>
           ) : null}

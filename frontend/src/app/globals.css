@@ -224,6 +224,7 @@
   --reader-muted: #8d8d8d;
   --reader-faint: #6a6a6a;
   --reader-accent: #7c5cff;
+  --reader-accent-soft: rgba(124, 92, 255, 0.16);
   --reader-green: #57c98b;
   --reader-wavy: #c9822c;
   --reader-highlight: rgba(206, 168, 62, 0.2);
@@ -242,6 +243,7 @@
   --reader-muted: #857b6c;
   --reader-faint: #a79c89;
   --reader-accent: #7c5cff;
+  --reader-accent-soft: rgba(124, 92, 255, 0.12);
   --reader-green: #2f9e6b;
   --reader-wavy: #b5651d;
   --reader-highlight: rgba(214, 167, 55, 0.24);

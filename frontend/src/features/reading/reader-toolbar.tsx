@@ -4,16 +4,12 @@ import {
   ArrowLeftToLineIcon,
   BookmarkIcon,
   CheckIcon,
-  ChevronsLeftRightEllipsisIcon,
-  FullscreenIcon,
   LanguagesIcon,
-  MenuIcon,
   MinusIcon,
   PlusIcon,
   Settings2Icon,
   XIcon,
 } from "lucide-react"
-import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
@@ -26,7 +22,7 @@ import type {
 import type { ReadingView } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
-/** 阅读器顶部工具栏：返回 / 菜单 / 加入书签 / 书名 / 右侧功能图标与两组设置弹层。 */
+/** 阅读器顶部工具栏：返回 / 加入书签 / 书名 / 右侧功能图标与两组设置弹层。 */
 export function ReaderToolbar({
   title,
   bookmarked,
@@ -46,17 +42,6 @@ export function ReaderToolbar({
   prefs: ReadingPrefs
   onPrefsChange: (patch: Partial<ReadingPrefs>) => void
 }) {
-  function toggleFullscreen() {
-    if (typeof document === "undefined") return
-    if (document.fullscreenElement) {
-      void document.exitFullscreen()
-    } else {
-      void document.documentElement.requestFullscreen?.().catch(() => {
-        toast.info("当前浏览器不支持全屏")
-      })
-    }
-  }
-
   return (
     <header
       className="relative z-20 flex h-11 shrink-0 items-center gap-2 border-b px-3"
@@ -72,18 +57,7 @@ export function ReaderToolbar({
           className="rounded-full border"
           style={{ borderColor: "var(--reader-border)" }}
         >
-          <ChevronsLeftRightEllipsisIcon className="hidden" />
           <ArrowLeftToLineIcon className="size-3.5" aria-hidden="true" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="菜单"
-          className="rounded-full border"
-          style={{ borderColor: "var(--reader-border)" }}
-        >
-          <MenuIcon className="size-3.5" aria-hidden="true" />
         </Button>
         <button
           type="button"
@@ -113,24 +87,6 @@ export function ReaderToolbar({
         >
           <LanguagesIcon className="size-3.5" aria-hidden="true" />
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="语法"
-          className="size-7 rounded-md font-serif text-xs"
-        >
-          G
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="查找"
-          className="size-7 rounded-md"
-        >
-          <span className="size-3 rounded-full border-2 border-current" aria-hidden="true" />
-        </Button>
 
         <ReaderSettingsPopover prefs={prefs} onPrefsChange={onPrefsChange} />
         <ReaderStylePopover
@@ -139,17 +95,6 @@ export function ReaderToolbar({
           view={view}
           onViewChange={onViewChange}
         />
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="全屏"
-          onClick={toggleFullscreen}
-          className="size-7 rounded-md"
-        >
-          <FullscreenIcon className="size-3.5" aria-hidden="true" />
-        </Button>
       </div>
     </header>
   )
