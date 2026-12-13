@@ -213,3 +213,92 @@
     animation: none;
   }
 }
+
+/* 阅读器主题：作用域限定在 reader-root，不污染工作台其它页面。 */
+.reader-root {
+  --reader-bg: #101010;
+  --reader-surface: #1a1a1a;
+  --reader-surface-2: #242424;
+  --reader-border: #2d2d2d;
+  --reader-text: #d9d5cd;
+  --reader-muted: #8d8d8d;
+  --reader-faint: #6a6a6a;
+  --reader-accent: #7c5cff;
+  --reader-green: #57c98b;
+  --reader-wavy: #c9822c;
+  --reader-highlight: rgba(206, 168, 62, 0.2);
+  --reader-selected: rgba(206, 168, 62, 0.32);
+  --reader-red: #e05454;
+  background: var(--reader-bg);
+  color: var(--reader-text);
+}
+
+.reader-root[data-reader-theme="sepia"] {
+  --reader-bg: #f7f2e8;
+  --reader-surface: #fffdf7;
+  --reader-surface-2: #f0e9da;
+  --reader-border: #e5dccb;
+  --reader-text: #3b352b;
+  --reader-muted: #857b6c;
+  --reader-faint: #a79c89;
+  --reader-accent: #7c5cff;
+  --reader-green: #2f9e6b;
+  --reader-wavy: #b5651d;
+  --reader-highlight: rgba(214, 167, 55, 0.24);
+  --reader-selected: rgba(214, 167, 55, 0.36);
+  --reader-red: #d24b4b;
+}
+
+.reader-root[data-reader-theme="light"] {
+  --reader-bg: #fafaf8;
+  --reader-surface: #ffffff;
+  --reader-surface-2: #f2f2f0;
+  --reader-border: #e6e6e2;
+  --reader-text: #2f2f2d;
+  --reader-muted: #7d7d78;
+  --reader-faint: #a3a39e;
+  --reader-accent: #7c5cff;
+  --reader-green: #2f9e6b;
+  --reader-wavy: #b5651d;
+  --reader-highlight: rgba(214, 167, 55, 0.2);
+  --reader-selected: rgba(214, 167, 55, 0.34);
+  --reader-red: #d24b4b;
+}
+
+.reader-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--reader-border) transparent;
+}
+
+.reader-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.reader-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--reader-border);
+  border-radius: 999px;
+}
+
+.reader-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.reader-justify {
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.reader-dropcap::first-letter {
+  float: left;
+  margin: 0.07em 0.12em 0 0;
+  font-size: 3.4em;
+  line-height: 0.82;
+  font-weight: 400;
+}
+
+/* 窄屏触摸设备没有 hover，正文词卡改为点击后在侧栏展示，避免遮挡正文。 */
+@media (max-width: 640px) {
+  .reader-word-card {
+    display: none;
+  }
+}

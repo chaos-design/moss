@@ -37,6 +37,8 @@ function WorkspaceShellContent({ children }: { children: React.ReactNode }) {
   const { state } = useLearningMemory()
   const [collapsed, setCollapsed] = useState(false)
   const conversationWorkspace = pathname === "/workspace/conversation"
+  // 阅读器详情页是独立全屏界面，不套工作台导航与内边距（复刻参考稿的沉浸阅读）。
+  const readingWorkspace = /^\/workspace\/reading\/[^/]+/.test(pathname ?? "")
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(sidebarPreferenceKey) === "collapsed")
@@ -48,6 +50,10 @@ function WorkspaceShellContent({ children }: { children: React.ReactNode }) {
       window.localStorage.setItem(sidebarPreferenceKey, next ? "collapsed" : "expanded")
       return next
     })
+  }
+
+  if (readingWorkspace) {
+    return <div className="min-h-svh bg-background">{children}</div>
   }
 
   return (
