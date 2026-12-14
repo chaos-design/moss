@@ -73,10 +73,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   }
 
   return (
-    <div
-      className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden"
-      data-reader-theme={prefs.theme}
-    >
+    <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
       <ReaderToolbar
         title={article.title}
         bookmarked={bookmarked}
@@ -104,7 +101,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             bold={prefs.bold}
             annotation={prefs.annotation}
             phraseHighlight={prefs.phraseHighlight}
-            phraseHighlightCategory={prefs.phraseHighlightCategory}
+            showTranslation={prefs.showTranslation}
             pairedLayout={prefs.pairedLayout}
           />
         </main>

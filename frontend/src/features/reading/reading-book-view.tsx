@@ -10,7 +10,6 @@ import {
   getPageParagraphIndexes,
   normalizeReadingPhrase,
 } from "@/lib/reading-page"
-import { matchPhraseToLibrary } from "@/lib/reading-selection"
 import type {
   ReadingArticle,
   ReadingParagraph,
@@ -36,7 +35,7 @@ export function ReadingBookView({
   bold = false,
   annotation = "underline",
   phraseHighlight = true,
-  phraseHighlightCategory = "all",
+  showTranslation = true,
   pairedLayout = "balanced",
 }: {
   article: ReadingArticle
@@ -49,8 +48,8 @@ export function ReadingBookView({
   bold?: boolean
   annotation?: ReaderAnnotation
   phraseHighlight?: boolean
-  /** 词组高亮分类：只高亮所选场景分类的词组；"all" 高亮全部。 */
-  phraseHighlightCategory?: string
+  /** 显示译文：正文段落下方展示中文翻译。默认开启。 */
+  showTranslation?: boolean
   pairedLayout?: "balanced" | "compact"
 }) {
   const textStyle = useMemo(
@@ -63,14 +62,19 @@ export function ReadingBookView({
     [bold, fontFamily, fontSize, lineHeight],
   )
 
-  // 点词浮层：点正文词/词组展开该词卡片；点其他位置收起。内容细节仍在右侧解析区。
+  // 点词浮层：只给词组（vocabulary 条目）用；点正文其他位置收起。细节在右侧解析区。
   const [peekedPhrase, setPeekedPhrase] = useState("")
+
+  // 切视图 / 换语篇位置时收起浮层，避免跨页残留。
+  useEffect(() => {
+    setPeekedPhrase("")
+  }, [progress.view, progress.paragraphIndex, article.articleKey])
 
   function openPeek(phrase: string) {
     setPeekedPhrase(phrase)
   }
 
-  // 全局收起：鼠标/触摸按下落点不在任何词按钮内就收起浮层。
+  // 全局收起：鼠标/触摸按下落点不在任何词组按钮内就收起浮层。
   useEffect(() => {
     if (!peekedPhrase) {
       return
@@ -98,14 +102,18 @@ export function ReadingBookView({
     textStyle,
     annotation,
     phraseHighlight,
-    phraseHighlightCategory,
   }
 
   if (progress.view === "scroll") {
     return (
       <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-5 px-4 py-8 sm:px-10 sm:py-10">
         {article.paragraphs.map((paragraph) => (
-          <BookPage key={paragraph.index} paragraph={paragraph} {...wordProps} />
+          <BookPage
+            key={paragraph.index}
+            paragraph={paragraph}
+            showTranslation={showTranslation}
+            {...wordProps}
+          />
         ))}
       </div>
     )
@@ -144,6 +152,7 @@ export function ReadingBookView({
                 paragraph={paragraph}
                 pageLabel={isPaired ? (index === 0 ? "左页" : "右页") : undefined}
                 dropCap={index === 0}
+                showTranslation={showTranslation}
                 {...wordProps}
               />
             ))}
@@ -170,7 +179,6 @@ type WordProps = {
   textStyle: React.CSSProperties
   annotation: ReaderAnnotation
   phraseHighlight: boolean
-  phraseHighlightCategory: string
 }
 
 function BookPage({
@@ -182,13 +190,14 @@ function BookPage({
   textStyle,
   annotation,
   phraseHighlight,
-  phraseHighlightCategory,
+  showTranslation,
   pageLabel,
   dropCap = false,
 }: WordProps & {
   paragraph: ReadingArticle["paragraphs"][number]
   pageLabel?: string
   dropCap?: boolean
+  showTranslation: boolean
 }) {
   return (
     <section
@@ -219,11 +228,15 @@ function BookPage({
               textStyle={textStyle}
               annotation={annotation}
               phraseHighlight={phraseHighlight}
-              phraseHighlightCategory={phraseHighlightCategory}
             />{" "}
           </span>
         ))}
       </p>
+      {showTranslation && paragraph.chinese ? (
+        <p className="mt-1.5 text-[12px] leading-5 text-[var(--reader-muted)]" lang="zh">
+          {paragraph.chinese}
+        </p>
+      ) : null}
     </section>
   )
 }
@@ -237,17 +250,13 @@ function SentenceWords({
   selectedWord,
   annotation,
   phraseHighlight,
-  phraseHighlightCategory,
 }: WordProps & {
   sentence: ReadingSentence
   paragraphIndex: number
 }) {
   const phrases = useMemo(
-    () =>
-      [...sentence.vocabulary.map((item) => item.text)]
-        .filter((text) => phraseCategoryMatches(text, phraseHighlightCategory))
-        .sort((a, b) => b.length - a.length),
-    [sentence.vocabulary, phraseHighlightCategory],
+    () => [...sentence.vocabulary.map((item) => item.text)].sort((a, b) => b.length - a.length),
+    [sentence.vocabulary],
   )
   const segments: Array<{ text: string; phrase: boolean }> = []
   const pattern = phrases.length
@@ -330,7 +339,6 @@ function SentenceWords({
                   <button
                     key={`w-${segmentIndex}-${wordIndex}`}
                     type="button"
-                    data-reader-word=""
                     className={cn(
                       "group relative rounded-sm px-px",
                       isVocab && annotation !== "opacity" && "text-[var(--reader-green)]",
@@ -338,18 +346,9 @@ function SentenceWords({
                         "rounded border border-[var(--reader-red)] bg-[var(--reader-selected)] px-0.5",
                     )}
                     style={isVocab && annotation === "underline" ? wavyStyle : undefined}
-                    onClick={(event) => {
-                      onSelectWord(clean, sentence, paragraphIndex)
-                      event.stopPropagation()
-                      onPeek(clean)
-                    }}
+                    onClick={() => onSelectWord(clean, sentence, paragraphIndex)}
                   >
                     {word}
-                    <WordCard
-                      phrase={clean}
-                      note={vocabNote(word)}
-                      open={peekedPhrase.toLowerCase() === clean.toLowerCase()}
-                    />
                   </button>
                 )
               }),
@@ -424,18 +423,6 @@ function WordCard({ phrase, note, open }: { phrase: string; note?: string; open:
       </span>
     </span>
   )
-}
-
-/**
- * 词组是否落在所选高亮分类内。"all" 全部命中；否则按词组在内置词库里的
- * sceneCategory 判断，未收录的词组不计入指定分类。
- */
-function phraseCategoryMatches(phrase: string, category: string): boolean {
-  if (category === "all") {
-    return true
-  }
-  const match = matchPhraseToLibrary(phrase)
-  return match.matched ? match.item.sceneCategory === category : false
 }
 
 /** 阅读模式图标，供工具栏与空状态复用。 */

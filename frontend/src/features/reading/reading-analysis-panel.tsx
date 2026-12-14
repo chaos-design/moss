@@ -143,7 +143,7 @@ export function ReadingAnalysisPanel({
             <TabsTrigger
               key={value}
               value={value}
-              className="h-full rounded-none text-xs font-normal text-[var(--reader-muted)] data-[active]:text-[var(--reader-accent)]"
+              className="h-full rounded-none text-xs font-normal text-[var(--reader-muted)] hover:!text-[var(--reader-text)] data-[active]:text-[var(--reader-accent)] data-[active]:hover:!text-[var(--reader-accent)]"
             >
               {label}
             </TabsTrigger>

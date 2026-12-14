@@ -12,21 +12,12 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import type {
   ReaderAnnotation,
   ReaderPageWidth,
-  ReaderTheme,
   ReadingPrefs,
 } from "@/features/reading/use-reading-prefs"
-import { expressionSceneCategories } from "@/lib/expression-library-schema"
 import type { ReadingView } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
@@ -167,35 +158,9 @@ function ReaderSettingsPopover({
         alignOffset={-60}
         sideOffset={8}
         className="reader-root reader-scrollbar w-[186px] gap-0 rounded-lg p-3 text-[var(--reader-text)]"
-        data-reader-theme={prefs.theme}
         style={{ background: "var(--reader-surface)", borderColor: "var(--reader-border)" }}
       >
         <PopoverTitle title="设置" />
-        <p className="mt-3 text-[10px] text-[var(--reader-muted)]">单词高亮提示</p>
-        <SettingToggle
-          dot="var(--reader-green)"
-          label="生词本"
-          checked={prefs.vocabBook}
-          onCheckedChange={(checked) => onPrefsChange({ vocabBook: checked })}
-        />
-        <div className="flex items-center justify-between py-1.5">
-          <span className="inline-flex items-center gap-1.5 text-[11px]">
-            <span className="size-1.5 rounded-full bg-[#e0a23c]" />
-            学习词本
-          </span>
-          <Switch
-            size="sm"
-            checked={prefs.learningBook}
-            onCheckedChange={(checked) => onPrefsChange({ learningBook: checked })}
-            aria-label="学习词本"
-          />
-        </div>
-        <CategorySelectRow
-          label="学习词本分类"
-          value={prefs.learningBookCategory}
-          onChange={(next) => onPrefsChange({ learningBookCategory: next })}
-        />
-
         <p className="mt-3 text-[10px] font-medium">右侧注释</p>
         <p className="text-[10px] text-[var(--reader-muted)]">在右侧栏显示注释</p>
         <div className="mt-1 flex flex-col gap-0.5">
@@ -221,43 +186,8 @@ function ReaderSettingsPopover({
             onSelect={(value) => onPrefsChange({ annotation: value })}
           />
         </div>
-
-        <p className="mt-3 text-[10px] text-[var(--reader-muted)]">词组高亮提示</p>
-        <CategorySelectRow
-          label="词组高亮"
-          value={prefs.phraseHighlightCategory}
-          onChange={(next) => onPrefsChange({ phraseHighlightCategory: next })}
-        />
-        <ChevronRow label="快捷键" />
       </PopoverContent>
     </Popover>
-  )
-}
-
-function SettingToggle({
-  dot,
-  label,
-  checked,
-  onCheckedChange,
-}: {
-  dot: string
-  label: string
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between py-1.5">
-      <span className="inline-flex items-center gap-1.5 text-[11px]">
-        <span className="size-1.5 rounded-full" style={{ background: dot }} />
-        {label}
-      </span>
-      <Switch
-        size="sm"
-        checked={checked}
-        onCheckedChange={onCheckedChange}
-        aria-label={label}
-      />
-    </div>
   )
 }
 
@@ -295,72 +225,6 @@ function AnnotationOption({
         <span className="block text-[10px] text-[var(--reader-muted)]">{desc}</span>
       </span>
     </button>
-  )
-}
-
-function ChevronRow({
-  label,
-  value,
-  onClick,
-}: {
-  label: string
-  value?: string
-  onClick?: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full items-center justify-between border-t py-1.5 text-[11px] first:border-t-0"
-      style={{ borderColor: "var(--reader-border)" }}
-    >
-      <span className="inline-flex items-center gap-1.5">
-        <span className="size-1.5 rounded-full bg-[#e0a23c]" />
-        {label}
-      </span>
-      <span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--reader-muted)]">
-        {value}
-        <ChevronRight />
-      </span>
-    </button>
-  )
-}
-
-function CategorySelectRow({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: string
-  onChange: (next: string) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 py-1.5">
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px]">
-        <span className="size-1.5 rounded-full bg-[#e0a23c]" />
-        {label}
-      </span>
-      <Select value={value} onValueChange={(next) => onChange(String(next ?? "all"))}>
-        <SelectTrigger
-          className="h-6 w-32 min-w-0 border bg-transparent px-1.5 font-sans text-[10px] text-[var(--reader-text)] sm:w-36"
-          style={{ borderColor: "var(--reader-border)" }}
-          aria-label={label}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className="z-50 w-40" side="bottom" align="end" alignOffset={0}>
-          <SelectItem value="all" className="text-xs">
-            全部
-          </SelectItem>
-          {expressionSceneCategories.map((category) => (
-            <SelectItem key={category.value} value={category.value} className="text-xs">
-              {category.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
   )
 }
 
@@ -416,7 +280,6 @@ function ReaderStylePopover({
         alignOffset={-60}
         sideOffset={8}
         className="reader-root reader-scrollbar w-[186px] gap-0 rounded-lg p-3 text-[var(--reader-text)]"
-        data-reader-theme={prefs.theme}
         style={{ background: "var(--reader-surface)", borderColor: "var(--reader-border)" }}
       >
         <PopoverTitle title="样式设置" />
@@ -482,27 +345,6 @@ function ReaderStylePopover({
           onMinus={() => stepWidth(-1)}
           onPlus={() => stepWidth(1)}
         />
-
-        <p className="mt-3 text-[10px] font-medium">主题</p>
-        <div className="mt-1 flex items-center gap-2 pb-1">
-          {(["light", "sepia", "dark"] as ReaderTheme[]).map((theme) => (
-            <button
-              key={theme}
-              type="button"
-              aria-label={`主题 ${theme}`}
-              onClick={() => onPrefsChange({ theme })}
-              className={cn(
-                "size-4 rounded-full border",
-                prefs.theme === theme && "ring-2 ring-[var(--reader-accent)] ring-offset-1",
-              )}
-              style={{
-                background:
-                  theme === "light" ? "#fafaf8" : theme === "sepia" ? "#f0e3c8" : "#241a3a",
-                borderColor: "var(--reader-border)",
-              }}
-            />
-          ))}
-        </div>
       </PopoverContent>
     </Popover>
   )

@@ -135,8 +135,8 @@ export function ReadingQuickImportDialog({
         }
       }}
     >
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(640px,calc(100svh-2rem))] overflow-hidden p-0 sm:max-w-md">
+        <DialogHeader className="px-4 pt-4">
           <DialogTitle>把「{phrase}」导入表达库</DialogTitle>
           <DialogDescription>
             用 AI 生成候选字段并预填，你只需确认；来源语篇与原句自动带入。
@@ -144,7 +144,7 @@ export function ReadingQuickImportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-4">
           {!value && !generating ? (
             <div className="flex flex-col gap-3">
               <p className="text-sm text-muted-foreground">
@@ -201,7 +201,7 @@ export function ReadingQuickImportDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="m-0 gap-2">
           <Button
             type="button"
             variant="outline"

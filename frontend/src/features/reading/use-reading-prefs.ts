@@ -5,9 +5,9 @@ import type { ReadingPanelTab } from "@/lib/reading-types"
 
 /**
  * 阅读设备偏好（R4/R6/R7）：只存本机，不进入 Supabase、学习记忆或日志。
- * 仿微信读书阅读器：主题、字号、行距、字体、页宽、注释与高亮方式都在这里。
+ * 仿微信读书阅读器：字号、行距、字体、页宽、注释与高亮方式都在这里。
+ * 配色跟随应用主题（深浅色），不在阅读偏好里单独设主题。
  */
-export type ReaderTheme = "light" | "sepia" | "dark"
 export type ReaderAnnotation = "highlight" | "opacity" | "underline"
 export type ReaderPageWidth = "narrow" | "medium" | "wide"
 
@@ -17,17 +17,10 @@ export type ReadingPrefs = {
   fontFamily: string
   bold: boolean
   pageWidth: ReaderPageWidth
-  theme: ReaderTheme
   annotation: ReaderAnnotation
-  vocabBook: boolean
-  learningBook: boolean
   phraseHighlight: boolean
-  /** 显示译文（正文下方与右侧句子区是否展示中文）。默认开启。 */
+  /** 显示译文：正文段落是否展示中文。默认开启。 */
   showTranslation: boolean
-  /** 学习词本：标记/加入复习时归入的场景词本；"all" 表示按词条自身场景归类。 */
-  learningBookCategory: string
-  /** 词组高亮：只高亮所选场景分类的词组；"all" 表示高亮全部可划词词组。 */
-  phraseHighlightCategory: string
   panelTab: ReadingPanelTab
   pairedLayout: "balanced" | "compact"
 }
@@ -40,14 +33,9 @@ export const defaultReadingPrefs: ReadingPrefs = {
   fontFamily: "Georgia",
   bold: false,
   pageWidth: "medium",
-  theme: "dark",
   annotation: "underline",
-  vocabBook: true,
-  learningBook: true,
   phraseHighlight: true,
   showTranslation: true,
-  learningBookCategory: "all",
-  phraseHighlightCategory: "all",
   panelTab: "words",
   pairedLayout: "balanced",
 }
@@ -77,29 +65,14 @@ export function parseReadingPrefs(raw: unknown): ReadingPrefs {
     bold: typeof value.bold === "boolean" ? value.bold : defaultReadingPrefs.bold,
     pageWidth:
       value.pageWidth === "narrow" || value.pageWidth === "wide" ? value.pageWidth : "medium",
-    theme:
-      value.theme === "light" || value.theme === "sepia" || value.theme === "dark"
-        ? value.theme
-        : defaultReadingPrefs.theme,
     annotation:
       value.annotation === "highlight" ||
       value.annotation === "opacity" ||
       value.annotation === "underline"
         ? value.annotation
         : defaultReadingPrefs.annotation,
-    vocabBook: typeof value.vocabBook === "boolean" ? value.vocabBook : true,
-    learningBook: typeof value.learningBook === "boolean" ? value.learningBook : true,
     phraseHighlight: typeof value.phraseHighlight === "boolean" ? value.phraseHighlight : true,
     showTranslation: typeof value.showTranslation === "boolean" ? value.showTranslation : true,
-    learningBookCategory:
-      typeof value.learningBookCategory === "string" && value.learningBookCategory.length > 0
-        ? value.learningBookCategory
-        : defaultReadingPrefs.learningBookCategory,
-    phraseHighlightCategory:
-      typeof value.phraseHighlightCategory === "string" &&
-      value.phraseHighlightCategory.length > 0
-        ? value.phraseHighlightCategory
-        : defaultReadingPrefs.phraseHighlightCategory,
     panelTab:
       value.panelTab === "words" || value.panelTab === "sentences" || value.panelTab === "stats"
         ? value.panelTab

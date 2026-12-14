@@ -214,57 +214,24 @@
   }
 }
 
-/* 阅读器主题：作用域限定在 reader-root，不污染工作台其它页面。 */
+/* 阅读器：配色直接映射到应用主题 token，随 .dark 深浅自动切换，不再单独设阅读器主题。 */
 .reader-root {
-  --reader-bg: #101010;
-  --reader-surface: #1a1a1a;
-  --reader-surface-2: #242424;
-  --reader-border: #2d2d2d;
-  --reader-text: #d9d5cd;
-  --reader-muted: #8d8d8d;
-  --reader-faint: #6a6a6a;
-  --reader-accent: #7c5cff;
-  --reader-accent-soft: rgba(124, 92, 255, 0.16);
-  --reader-green: #57c98b;
-  --reader-wavy: #c9822c;
-  --reader-highlight: rgba(206, 168, 62, 0.2);
-  --reader-selected: rgba(206, 168, 62, 0.32);
-  --reader-red: #e05454;
+  --reader-bg: var(--background);
+  --reader-surface: var(--card);
+  --reader-surface-2: var(--secondary);
+  --reader-border: var(--border);
+  --reader-text: var(--foreground);
+  --reader-muted: var(--muted-foreground);
+  --reader-faint: var(--muted-foreground);
+  --reader-accent: var(--primary);
+  --reader-accent-soft: color-mix(in srgb, var(--primary) 16%, transparent);
+  --reader-green: var(--chart-2);
+  --reader-wavy: var(--chart-3);
+  --reader-highlight: color-mix(in srgb, var(--chart-3) 20%, transparent);
+  --reader-selected: color-mix(in srgb, var(--chart-3) 32%, transparent);
+  --reader-red: var(--destructive);
   background: var(--reader-bg);
   color: var(--reader-text);
-}
-
-.reader-root[data-reader-theme="sepia"] {
-  --reader-bg: #f7f2e8;
-  --reader-surface: #fffdf7;
-  --reader-surface-2: #f0e9da;
-  --reader-border: #e5dccb;
-  --reader-text: #3b352b;
-  --reader-muted: #857b6c;
-  --reader-faint: #a79c89;
-  --reader-accent: #7c5cff;
-  --reader-accent-soft: rgba(124, 92, 255, 0.12);
-  --reader-green: #2f9e6b;
-  --reader-wavy: #b5651d;
-  --reader-highlight: rgba(214, 167, 55, 0.24);
-  --reader-selected: rgba(214, 167, 55, 0.36);
-  --reader-red: #d24b4b;
-}
-
-.reader-root[data-reader-theme="light"] {
-  --reader-bg: #fafaf8;
-  --reader-surface: #ffffff;
-  --reader-surface-2: #f2f2f0;
-  --reader-border: #e6e6e2;
-  --reader-text: #2f2f2d;
-  --reader-muted: #7d7d78;
-  --reader-faint: #a3a39e;
-  --reader-accent: #7c5cff;
-  --reader-green: #2f9e6b;
-  --reader-wavy: #b5651d;
-  --reader-highlight: rgba(214, 167, 55, 0.2);
-  --reader-selected: rgba(214, 167, 55, 0.34);
-  --reader-red: #d24b4b;
 }
 
 .reader-scrollbar {
