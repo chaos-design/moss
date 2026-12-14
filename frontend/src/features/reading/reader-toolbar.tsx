@@ -12,6 +12,13 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import type {
   ReaderAnnotation,
@@ -19,6 +26,7 @@ import type {
   ReaderTheme,
   ReadingPrefs,
 } from "@/features/reading/use-reading-prefs"
+import { expressionSceneCategories } from "@/lib/expression-library-schema"
 import type { ReadingView } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
@@ -81,9 +89,14 @@ export function ReaderToolbar({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="翻译"
-          title="翻译"
-          className="size-7 rounded-md text-xs"
+          aria-label={prefs.showTranslation ? "隐藏译文" : "显示译文"}
+          aria-pressed={prefs.showTranslation}
+          title={prefs.showTranslation ? "隐藏译文" : "显示译文"}
+          className={cn(
+            "size-7 rounded-md text-xs",
+            prefs.showTranslation && "text-[var(--reader-accent)]",
+          )}
+          onClick={() => onPrefsChange({ showTranslation: !prefs.showTranslation })}
         >
           <LanguagesIcon className="size-3.5" aria-hidden="true" />
         </Button>
@@ -169,7 +182,6 @@ function ReaderSettingsPopover({
           <span className="inline-flex items-center gap-1.5 text-[11px]">
             <span className="size-1.5 rounded-full bg-[#e0a23c]" />
             学习词本
-            <span className="text-[10px] text-[var(--reader-muted)]">请选择</span>
           </span>
           <Switch
             size="sm"
@@ -178,6 +190,11 @@ function ReaderSettingsPopover({
             aria-label="学习词本"
           />
         </div>
+        <CategorySelectRow
+          label="学习词本分类"
+          value={prefs.learningBookCategory}
+          onChange={(next) => onPrefsChange({ learningBookCategory: next })}
+        />
 
         <p className="mt-3 text-[10px] font-medium">右侧注释</p>
         <p className="text-[10px] text-[var(--reader-muted)]">在右侧栏显示注释</p>
@@ -206,10 +223,10 @@ function ReaderSettingsPopover({
         </div>
 
         <p className="mt-3 text-[10px] text-[var(--reader-muted)]">词组高亮提示</p>
-        <ChevronRow
+        <CategorySelectRow
           label="词组高亮"
-          value="选择分类"
-          onClick={() => onPrefsChange({ phraseHighlight: !prefs.phraseHighlight })}
+          value={prefs.phraseHighlightCategory}
+          onChange={(next) => onPrefsChange({ phraseHighlightCategory: next })}
         />
         <ChevronRow label="快捷键" />
       </PopoverContent>
@@ -306,6 +323,44 @@ function ChevronRow({
         <ChevronRight />
       </span>
     </button>
+  )
+}
+
+function CategorySelectRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (next: string) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 py-1.5">
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px]">
+        <span className="size-1.5 rounded-full bg-[#e0a23c]" />
+        {label}
+      </span>
+      <Select value={value} onValueChange={(next) => onChange(String(next ?? "all"))}>
+        <SelectTrigger
+          className="h-6 w-32 min-w-0 border bg-transparent px-1.5 font-sans text-[10px] text-[var(--reader-text)] sm:w-36"
+          style={{ borderColor: "var(--reader-border)" }}
+          aria-label={label}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="z-50 w-40" side="bottom" align="end" alignOffset={0}>
+          <SelectItem value="all" className="text-xs">
+            全部
+          </SelectItem>
+          {expressionSceneCategories.map((category) => (
+            <SelectItem key={category.value} value={category.value} className="text-xs">
+              {category.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }
 

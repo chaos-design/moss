@@ -4,17 +4,16 @@ import { LoaderCircleIcon, SaveIcon, SparklesIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth-provider"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { requestGeneratedExpressions } from "@/features/expressions/expression-generation-client"
 import { getLocalOnlySuffix } from "@/lib/auth-status"
@@ -32,12 +31,13 @@ import type { ReadingSelection } from "@/lib/reading-types"
 /**
  * 快速导入表达库（issue #12 第 3.6 节）：划词未命中词库时，用现有
  * `/api/expressions/generate` 生成候选字段并预填，学习者只确认少量编辑，
- * 再经 `/api/expressions` 写入。不新建专用 API。
+ * 再经 `/api/expressions` 写入。不新建专用 API。形态为居中弹窗，与表达库
+ * 批量导入的弹窗一致（不再是侧边抽屉）。
  *
  * 幂等：同一 `(user, sceneCategory, normalizedPhrase)` 已收录时直接提示已收录，
  * 不重复生成。生成失败仍保留划词与来源句，可手工填写。
  */
-export function ReadingQuickImportSheet({
+export function ReadingQuickImportDialog({
   selection,
   open,
   onOpenChange,
@@ -123,7 +123,7 @@ export function ReadingQuickImportSheet({
   ) => setDraft((current) => (current ? { ...current, [key]: next } : current))
 
   return (
-    <Sheet
+    <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
         if (!saving) {
@@ -135,18 +135,14 @@ export function ReadingQuickImportSheet({
         }
       }}
     >
-      <SheetContent className="max-w-md overflow-y-auto">
-        <SheetHeader>
-          <div className="flex items-center gap-1.5">
-            <Badge>快速导入</Badge>
-            <Badge variant="outline">{selection.normalizedPhrase}</Badge>
-          </div>
-          <SheetTitle>把「{phrase}」导入表达库</SheetTitle>
-          <SheetDescription>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>把「{phrase}」导入表达库</DialogTitle>
+          <DialogDescription>
             用 AI 生成候选字段并预填，你只需确认；来源语篇与原句自动带入。
             {localOnlySuffix ? ` ${localOnlySuffix}` : ""}
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         <div className="flex flex-col gap-4">
           {!value && !generating ? (
@@ -205,7 +201,7 @@ export function ReadingQuickImportSheet({
           ) : null}
         </div>
 
-        <SheetFooter className="gap-2">
+        <DialogFooter className="gap-2">
           <Button
             type="button"
             variant="outline"
@@ -222,8 +218,8 @@ export function ReadingQuickImportSheet({
             )}
             {saving ? "正在导入" : "确认导入"}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

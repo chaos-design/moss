@@ -22,6 +22,12 @@ export type ReadingPrefs = {
   vocabBook: boolean
   learningBook: boolean
   phraseHighlight: boolean
+  /** 显示译文（正文下方与右侧句子区是否展示中文）。默认开启。 */
+  showTranslation: boolean
+  /** 学习词本：标记/加入复习时归入的场景词本；"all" 表示按词条自身场景归类。 */
+  learningBookCategory: string
+  /** 词组高亮：只高亮所选场景分类的词组；"all" 表示高亮全部可划词词组。 */
+  phraseHighlightCategory: string
   panelTab: ReadingPanelTab
   pairedLayout: "balanced" | "compact"
 }
@@ -39,6 +45,9 @@ export const defaultReadingPrefs: ReadingPrefs = {
   vocabBook: true,
   learningBook: true,
   phraseHighlight: true,
+  showTranslation: true,
+  learningBookCategory: "all",
+  phraseHighlightCategory: "all",
   panelTab: "words",
   pairedLayout: "balanced",
 }
@@ -81,6 +90,16 @@ export function parseReadingPrefs(raw: unknown): ReadingPrefs {
     vocabBook: typeof value.vocabBook === "boolean" ? value.vocabBook : true,
     learningBook: typeof value.learningBook === "boolean" ? value.learningBook : true,
     phraseHighlight: typeof value.phraseHighlight === "boolean" ? value.phraseHighlight : true,
+    showTranslation: typeof value.showTranslation === "boolean" ? value.showTranslation : true,
+    learningBookCategory:
+      typeof value.learningBookCategory === "string" && value.learningBookCategory.length > 0
+        ? value.learningBookCategory
+        : defaultReadingPrefs.learningBookCategory,
+    phraseHighlightCategory:
+      typeof value.phraseHighlightCategory === "string" &&
+      value.phraseHighlightCategory.length > 0
+        ? value.phraseHighlightCategory
+        : defaultReadingPrefs.phraseHighlightCategory,
     panelTab:
       value.panelTab === "words" || value.panelTab === "sentences" || value.panelTab === "stats"
         ? value.panelTab

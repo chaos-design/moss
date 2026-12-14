@@ -104,6 +104,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             bold={prefs.bold}
             annotation={prefs.annotation}
             phraseHighlight={prefs.phraseHighlight}
+            phraseHighlightCategory={prefs.phraseHighlightCategory}
             pairedLayout={prefs.pairedLayout}
           />
         </main>
@@ -119,6 +120,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           onSelectWord={(word) => setSelectedWord(word)}
           wordNotes={wordNotes}
           panelTabs={panelTabs}
+          showTranslation={prefs.showTranslation}
         />
       </div>
     </div>

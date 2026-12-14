@@ -16,7 +16,7 @@ import { ExpressionText } from "@/components/expression-text"
 import { useLearningMemory } from "@/components/learning-memory-provider"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ReaderMascot } from "@/features/reading/reader-mascot"
-import { ReadingQuickImportSheet } from "@/features/reading/reading-quick-import"
+import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-import"
 import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { expressionSceneCategoryLabels } from "@/lib/expression-library"
@@ -50,6 +50,7 @@ export function ReadingAnalysisPanel({
   onSelectWord,
   wordNotes,
   panelTabs,
+  showTranslation = true,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -61,6 +62,8 @@ export function ReadingAnalysisPanel({
   onSelectWord?: (word: string) => void
   wordNotes: ReturnType<typeof useReadingWordNotes>
   panelTabs: PanelTabs
+  /** 显示译文：控制右侧句子区是否展示当前句中文翻译。默认开启。 */
+  showTranslation?: boolean
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
@@ -348,7 +351,7 @@ export function ReadingAnalysisPanel({
               <blockquote className="font-serif text-xs leading-5">
                 {sentence.english}
               </blockquote>
-              {sentence.chinese ? (
+              {showTranslation && sentence.chinese ? (
                 <p className="text-[11px] leading-4 text-[var(--reader-muted)]" lang="zh">
                   {sentence.chinese}
                 </p>
@@ -449,7 +452,7 @@ export function ReadingAnalysisPanel({
       </Tabs>
 
       {selection ? (
-        <ReadingQuickImportSheet
+        <ReadingQuickImportDialog
           selection={selection}
           open={importOpen}
           onOpenChange={setImportOpen}

@@ -48,7 +48,7 @@ vi.mock("@/lib/reading-selection", () => ({
 }))
 
 vi.mock("@/features/reading/reading-quick-import", () => ({
-  ReadingQuickImportSheet: () => null,
+  ReadingQuickImportDialog: () => null,
 }))
 
 import { ReadingAnalysisPanel } from "@/features/reading/reading-analysis-panel"
