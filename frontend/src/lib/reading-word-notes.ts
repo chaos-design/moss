@@ -143,6 +143,7 @@ export function parseReadingWordNoteInput(value: unknown): ReadingWordNote | nul
     ...(optionalText(note, MAX_NOTE_TEXT_LENGTH)
       ? { note: optionalText(note, MAX_NOTE_TEXT_LENGTH) }
       : {}),
+    ...(value.starred === true ? { starred: true } : {}),
     relatedPhrases: parsedRelated,
     sourceParagraphIndex: isNonNegativeInteger(value.sourceParagraphIndex)
       ? value.sourceParagraphIndex

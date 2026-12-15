@@ -1,9 +1,10 @@
 "use client"
 
-import { BookOpenIcon, CopyIcon, HeartIcon, PencilIcon, Volume2Icon } from "lucide-react"
+import { BookOpenIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
+import { ReadingWordCard, type WordCardSpeech } from "@/features/reading/reading-word-card"
 import type { ReaderAnnotation } from "@/features/reading/use-reading-prefs"
-import { type DictionaryEntry, lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { lookupReaderDictionary } from "@/lib/reader-dictionary"
 import {
   getPageCount,
   getPageIndex,
@@ -18,11 +19,17 @@ import type {
 } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
+/** 点词浮层锚点：词组文本 + 锚点按钮视口 rect，供固定定位与自适应翻转。 */
+type PeekState = {
+  phrase: string
+  anchor: DOMRect
+}
+
 /**
  * 正文视图：仿阅读器的排版与划词交互。
  * 连续滚动为单栏，单页聚焦为居中页，双页并排做书本翻页。
- * 地道词组黄色高亮，生词绿色，词卡在词上方浮出；选中词加红框与橙色波浪下划线。
- * 分页视图底部居中显示「页码 / 总页数」。
+ * 地道词组黄色高亮，生词绿色，点词组弹固定浮窗（收藏/编辑/复制/语音）；
+ * 选中词加红框与橙色波浪下划线。分页视图底部居中显示「页码 / 总页数」。
  */
 export function ReadingBookView({
   article,
@@ -37,6 +44,7 @@ export function ReadingBookView({
   phraseHighlight = true,
   showTranslation = true,
   pairedLayout = "balanced",
+  wordCard,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -51,6 +59,8 @@ export function ReadingBookView({
   /** 显示译文：正文段落下方展示中文翻译。默认开启。 */
   showTranslation?: boolean
   pairedLayout?: "balanced" | "compact"
+  /** 词组浮窗的能力注入：收藏状态与动作、编辑入口、语音播放。 */
+  wordCard?: WordCardSpeech
 }) {
   const textStyle = useMemo(
     () => ({
@@ -63,28 +73,24 @@ export function ReadingBookView({
   )
 
   // 点词浮层：只给词组（vocabulary 条目）用；点正文其他位置收起。细节在右侧解析区。
-  const [peekedPhrase, setPeekedPhrase] = useState("")
+  const [peek, setPeek] = useState<PeekState | null>(null)
 
   // 切视图 / 换语篇位置时收起浮层，避免跨页残留。
   useEffect(() => {
-    setPeekedPhrase("")
+    setPeek(null)
   }, [progress.view, progress.paragraphIndex, article.articleKey])
 
-  function openPeek(phrase: string) {
-    setPeekedPhrase(phrase)
-  }
-
-  // 全局收起：鼠标/触摸按下落点不在任何词组按钮内就收起浮层。
+  // 全局收起：鼠标/触摸按下落点不在词组按钮或浮窗内就收起。
   useEffect(() => {
-    if (!peekedPhrase) {
+    if (!peek) {
       return
     }
     function handleOutside(event: globalThis.MouseEvent | globalThis.TouchEvent) {
       const target = event.target as HTMLElement | null
-      if (target?.closest("[data-reader-word]")) {
+      if (target?.closest("[data-reader-word], [data-reader-card]")) {
         return
       }
-      setPeekedPhrase("")
+      setPeek(null)
     }
     document.addEventListener("mousedown", handleOutside)
     document.addEventListener("touchstart", handleOutside)
@@ -92,30 +98,43 @@ export function ReadingBookView({
       document.removeEventListener("mousedown", handleOutside)
       document.removeEventListener("touchstart", handleOutside)
     }
-  }, [peekedPhrase])
+  }, [peek])
 
   const wordProps = {
     onSelectWord,
     onPeek: openPeek,
-    peekedPhrase,
     selectedWord,
     textStyle,
     annotation,
     phraseHighlight,
   }
 
+  function openPeek(phrase: string, anchor: DOMRect) {
+    setPeek({ phrase, anchor })
+  }
+
   if (progress.view === "scroll") {
     return (
-      <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-5 px-4 py-8 sm:px-10 sm:py-10">
-        {article.paragraphs.map((paragraph) => (
-          <BookPage
-            key={paragraph.index}
-            paragraph={paragraph}
-            showTranslation={showTranslation}
-            {...wordProps}
+      <>
+        <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-5 px-4 py-8 sm:px-10 sm:py-10">
+          {article.paragraphs.map((paragraph) => (
+            <BookPage
+              key={paragraph.index}
+              paragraph={paragraph}
+              showTranslation={showTranslation}
+              {...wordProps}
+            />
+          ))}
+        </div>
+        {peek ? (
+          <PeekedWordCard
+            peek={peek}
+            note={vocabNoteFor(peek.phrase, article)}
+            wordCard={wordCard}
+            onClose={() => setPeek(null)}
           />
-        ))}
-      </div>
+        ) : null}
+      </>
     )
   }
 
@@ -135,46 +154,55 @@ export function ReadingBookView({
   )
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col px-6 py-6 sm:px-10 sm:py-10">
-      <div className="relative flex min-h-[70svh] flex-1 items-stretch">
-        <div
-          className={cn(
-            "grid min-w-0 flex-1 rounded-lg border bg-[var(--reader-surface)] p-7 shadow-[0_18px_50px_-30px_rgba(0,0,0,0.65)] sm:p-10",
-            isPaired ? "lg:grid-cols-2" : "mx-auto max-w-3xl",
-            isPaired && pairedLayout === "compact" ? "lg:gap-5" : "lg:gap-10",
-          )}
-        >
-          <fieldset className="contents">
-            <legend className="sr-only">第 {pageIndex + 1} 页</legend>
-            {paragraphs.map((paragraph, index) => (
-              <BookPage
-                key={paragraph.index}
-                paragraph={paragraph}
-                pageLabel={isPaired ? (index === 0 ? "左页" : "右页") : undefined}
-                dropCap={index === 0}
-                showTranslation={showTranslation}
-                {...wordProps}
-              />
-            ))}
-            {isPaired && paragraphs.length === 1 ? (
-              <div className="hidden min-h-32 items-center justify-center text-sm text-[var(--reader-muted)] lg:flex">
-                本页仅一段
-              </div>
-            ) : null}
-          </fieldset>
+    <>
+      <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col px-6 py-6 sm:px-10 sm:py-10">
+        <div className="relative flex min-h-[70svh] flex-1 items-stretch">
+          <div
+            className={cn(
+              "grid min-w-0 flex-1 rounded-lg border bg-[var(--reader-surface)] p-7 shadow-[0_18px_50px_-30px_rgba(0,0,0,0.65)] sm:p-10",
+              isPaired ? "lg:grid-cols-2" : "mx-auto max-w-3xl",
+              isPaired && pairedLayout === "compact" ? "lg:gap-5" : "lg:gap-10",
+            )}
+          >
+            <fieldset className="contents">
+              <legend className="sr-only">第 {pageIndex + 1} 页</legend>
+              {paragraphs.map((paragraph, index) => (
+                <BookPage
+                  key={paragraph.index}
+                  paragraph={paragraph}
+                  pageLabel={isPaired ? (index === 0 ? "左页" : "右页") : undefined}
+                  dropCap={index === 0}
+                  showTranslation={showTranslation}
+                  {...wordProps}
+                />
+              ))}
+              {isPaired && paragraphs.length === 1 ? (
+                <div className="hidden min-h-32 items-center justify-center text-sm text-[var(--reader-muted)] lg:flex">
+                  本页仅一段
+                </div>
+              ) : null}
+            </fieldset>
+          </div>
         </div>
+        <p className="mt-5 text-center font-mono text-[11px] tabular-nums text-[var(--reader-muted)]">
+          {pageIndex + 1} / {pageCount}
+        </p>
       </div>
-      <p className="mt-5 text-center font-mono text-[11px] tabular-nums text-[var(--reader-muted)]">
-        {pageIndex + 1} / {pageCount}
-      </p>
-    </div>
+      {peek ? (
+        <PeekedWordCard
+          peek={peek}
+          note={vocabNoteFor(peek.phrase, article)}
+          wordCard={wordCard}
+          onClose={() => setPeek(null)}
+        />
+      ) : null}
+    </>
   )
 }
 
 type WordProps = {
   onSelectWord: (word: string, sentence: ReadingSentence, paragraphIndex: number) => void
-  onPeek: (phrase: string) => void
-  peekedPhrase: string
+  onPeek: (phrase: string, anchor: DOMRect) => void
   selectedWord: string
   textStyle: React.CSSProperties
   annotation: ReaderAnnotation
@@ -185,7 +213,6 @@ function BookPage({
   paragraph,
   onSelectWord,
   onPeek,
-  peekedPhrase,
   selectedWord,
   textStyle,
   annotation,
@@ -223,7 +250,6 @@ function BookPage({
               paragraphIndex={paragraph.index}
               onSelectWord={onSelectWord}
               onPeek={onPeek}
-              peekedPhrase={peekedPhrase}
               selectedWord={selectedWord}
               textStyle={textStyle}
               annotation={annotation}
@@ -246,7 +272,6 @@ function SentenceWords({
   paragraphIndex,
   onSelectWord,
   onPeek,
-  peekedPhrase,
   selectedWord,
   annotation,
   phraseHighlight,
@@ -313,15 +338,10 @@ function SentenceWords({
                 onClick={(event) => {
                   onSelectWord(segment.text, sentence, paragraphIndex)
                   event.stopPropagation()
-                  onPeek(segment.text)
+                  onPeek(segment.text, event.currentTarget.getBoundingClientRect())
                 }}
               >
                 {segment.text}
-                <WordCard
-                  phrase={segment.text}
-                  note={vocabNote(segment.text)}
-                  open={peekedPhrase.toLowerCase() === segment.text.toLowerCase()}
-                />
               </button>,
             ]
           : segment.text
@@ -357,71 +377,53 @@ function SentenceWords({
   )
 }
 
-function WordCard({ phrase, note, open }: { phrase: string; note?: string; open: boolean }) {
-  const [copied, setCopied] = useState(false)
-  const entry: DictionaryEntry | undefined = lookupReaderDictionary(phrase)
-  const senses = entry?.senses ?? (note ? [{ pos: "词", meaning: note }] : [])
+/** 在整篇语篇里查某个词组的词汇备注（浮窗释义兜底）。 */
+function vocabNoteFor(phrase: string, article: ReadingArticle): string | undefined {
+  const key = normalizeReadingPhrase(phrase)
+  for (const paragraph of article.paragraphs) {
+    for (const sentence of paragraph.sentences) {
+      const hit = sentence.vocabulary.find((item) => normalizeReadingPhrase(item.text) === key)
+      if (hit) {
+        return hit.note
+      }
+    }
+  }
+  return undefined
+}
 
+/** 词组浮窗：挂到 body 层的单实例，位置与功能由注入的 wordCard 能力驱动。 */
+function PeekedWordCard({
+  peek,
+  note,
+  wordCard,
+  onClose,
+}: {
+  peek: PeekState
+  note?: string
+  wordCard?: WordCardSpeech
+  onClose: () => void
+}) {
+  if (!wordCard) {
+    return null
+  }
+  const { phrase, anchor } = peek
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "reader-word-card pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-64 max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col gap-2 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.7)]",
-        open && "flex",
-      )}
-    >
-      <span className="flex items-start gap-1.5">
-        <span className="min-w-0 flex-1 truncate text-base font-semibold text-[var(--reader-text)]">
-          {phrase}
-        </span>
-        <HeartIcon className="size-4 shrink-0 fill-[var(--reader-red)] text-[var(--reader-red)]" />
-        <PencilIcon className="size-3.5 shrink-0 text-[var(--reader-muted)]" />
-      </span>
-      <span className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
-        <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 py-px font-sans">us</span>
-        <span className="font-sans">{entry?.phonetic ?? ""}</span>
-        {entry?.phonetic ? <Volume2Icon className="size-3.5" /> : null}
-      </span>
-      {senses.length > 0 ? (
-        <span className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-2">
-          {senses.map((sense, index) => (
-            <span key={index} className="flex gap-1.5 text-[11px] leading-4">
-              <span className="shrink-0 rounded-sm bg-[var(--reader-surface-2)] px-1 font-sans text-[10px] text-[var(--reader-muted)]">
-                {sense.pos}
-              </span>
-              <span className="text-[var(--reader-text)]">{sense.meaning}</span>
-            </span>
-          ))}
-        </span>
-      ) : null}
-      {entry?.example ? (
-        <span className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-2 text-[11px] leading-4">
-          <span className="font-serif italic text-[var(--reader-text)]">{entry.example}</span>
-          <span className="text-[var(--reader-muted)]">{entry.exampleTranslation}</span>
-        </span>
-      ) : null}
-      {entry?.tags?.length ? (
-        <span className="flex items-center gap-1 font-sans text-[10px] text-[var(--reader-muted)]">
-          {entry.tags.map((tag) => (
-            <span key={tag} className="rounded-sm border border-[var(--reader-border)] px-1">
-              {tag}
-            </span>
-          ))}
-          <span className="ml-auto font-mono">{entry.level}</span>
-        </span>
-      ) : null}
-      <span className="flex items-center justify-between border-t border-[var(--reader-border)] pt-1.5 font-sans text-[10px] text-[var(--reader-muted)]">
-        <span>例句 {entry?.example ? 1 : 0}</span>
-        <CopyIcon
-          className="size-3.5 cursor-pointer"
-          onClick={(event) => {
-            event.stopPropagation()
-            setCopied(true)
-          }}
-          aria-label={copied ? "已复制" : "复制"}
-        />
-      </span>
-    </span>
+    <ReadingWordCard
+      phrase={phrase}
+      note={note}
+      source={anchor ? "阅读语篇正文" : ""}
+      anchor={anchor}
+      starred={wordCard.isStarred(phrase)}
+      onToggleStar={(starred) => wordCard.onToggleStar(phrase, starred)}
+      onEdit={() => {
+        wordCard.onEdit(phrase)
+        onClose()
+      }}
+      onClose={onClose}
+      speak={() => wordCard.speak(phrase)}
+      stopSpeaking={wordCard.stopSpeaking}
+      speaking={wordCard.speaking}
+    />
   )
 }
 

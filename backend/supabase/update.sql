@@ -372,6 +372,7 @@ create table if not exists public.reading_word_notes (
   normalized_phrase text not null check (char_length(normalized_phrase) between 1 and 120),
   translation text check (translation is null or char_length(translation) <= 300),
   note text check (note is null or char_length(note) <= 300),
+  starred boolean not null default false,
   related_phrases jsonb not null default '[]'::jsonb
     check (jsonb_typeof(related_phrases) = 'array')
     check (jsonb_array_length(related_phrases) <= 20),
@@ -382,6 +383,9 @@ create table if not exists public.reading_word_notes (
   deleted_at timestamptz,
   unique (user_id, article_key, normalized_phrase)
 );
+
+alter table public.reading_word_notes
+  add column if not exists starred boolean not null default false;
 
 create index if not exists reading_user_articles_user_updated_idx
   on public.reading_user_articles (user_id, updated_at desc);

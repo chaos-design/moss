@@ -9,6 +9,7 @@ type NoteRow = {
   normalized_phrase?: unknown
   translation?: unknown
   note?: unknown
+  starred?: unknown
   related_phrases?: unknown
   source_paragraph_index?: unknown
   source_sentence_index?: unknown
@@ -52,6 +53,7 @@ function parseNoteRow(row: NoteRow): ReadingWordNote | null {
     normalizedPhrase: row.normalized_phrase,
     ...(optionalText(row.translation) ? { translation: optionalText(row.translation) } : {}),
     ...(optionalText(row.note) ? { note: optionalText(row.note) } : {}),
+    ...(row.starred === true ? { starred: true } : {}),
     relatedPhrases: row.related_phrases.filter(isRecord).flatMap((item) => {
       if (typeof item.phrase !== "string") {
         return []
@@ -89,7 +91,7 @@ export async function listReadingWordNotesFromCloud({
   const { data, error } = await client
     .from("reading_word_notes")
     .select(
-      "client_id,article_key,phrase,normalized_phrase,translation,note,related_phrases,source_paragraph_index,source_sentence_index,created_at,updated_at,deleted_at",
+      "client_id,article_key,phrase,normalized_phrase,translation,note,starred,related_phrases,source_paragraph_index,source_sentence_index,created_at,updated_at,deleted_at",
     )
     .eq("user_id", userId)
     .eq("article_key", articleKey)
@@ -120,6 +122,7 @@ export async function upsertReadingWordNoteInCloud({
       normalized_phrase: note.normalizedPhrase,
       translation: note.translation ?? null,
       note: note.note ?? null,
+      starred: note.starred === true,
       related_phrases: note.relatedPhrases,
       source_paragraph_index: note.sourceParagraphIndex,
       source_sentence_index: note.sourceSentenceIndex,

@@ -2,7 +2,6 @@
 
 import {
   BookmarkIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
   HeartIcon,
   PencilIcon,
@@ -95,10 +94,24 @@ export function ReadingAnalysisPanel({
   const totalTime = formatDuration(totalMinutes)
   const remainingTime = formatDuration(remainingMinutes)
   const pageWords = collectPageWords(article, progress, wordNotes.notes)
-  const markedWords = new Set(wordNotes.notes.map((note) => note.normalizedPhrase))
+  const starredWords = new Set(
+    wordNotes.notes.filter((note) => note.starred).map((note) => note.normalizedPhrase),
+  )
   const learningCount = stats.markedExpressions
   const newCount = wordNotes.notes.length
   const unmarkedCount = Math.max(0, stats.uniqueVocabulary - learningCount - newCount)
+
+  function toggleStarForWord(phrase: string) {
+    const normalized = normalizeReadingPhrase(phrase)
+    const existing = wordNotes.notes.find((note) => note.normalizedPhrase === normalized)
+    const target =
+      existing ??
+      wordNotes.ensureNote(phrase, {
+        paragraphIndex: selectedParagraphIndex,
+        sentenceIndex: progress.sentenceIndex,
+      })
+    wordNotes.toggleStar(target, !target.starred)
+  }
 
   function addToReview() {
     if (!matchedItem) {
@@ -128,7 +141,7 @@ export function ReadingAnalysisPanel({
     dictionaryEntry?.senses ?? (vocabNote ? [{ pos: "词", meaning: vocabNote }] : [])
 
   return (
-    <aside className="reader-scrollbar flex max-h-[45svh] min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-[var(--reader-border)] bg-[var(--reader-surface)] lg:max-h-none lg:w-[212px]">
+    <aside className="reader-scrollbar flex max-h-[45svh] min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-[var(--reader-border)] bg-[var(--reader-surface)] lg:max-h-none lg:w-[288px]">
       <Tabs
         value={activeTab}
         onValueChange={(value) => onTabChange(value as ReadingPanelTab)}
@@ -178,8 +191,32 @@ export function ReadingAnalysisPanel({
                     ×{wordOccurrences}
                   </span>
                 ) : null}
-                <HeartIcon className="size-3.5 fill-[var(--reader-red)] text-[var(--reader-red)]" />
-                <PencilIcon className="size-3 text-[var(--reader-muted)]" />
+                <button
+                  type="button"
+                  aria-label={
+                    starredWords.has(normalizeReadingPhrase(selectedWord)) ? "取消收藏" : "收藏"
+                  }
+                  aria-pressed={starredWords.has(normalizeReadingPhrase(selectedWord))}
+                  className="rounded p-0.5 hover:bg-[var(--reader-surface-2)]"
+                  onClick={() => toggleStarForWord(selectedWord)}
+                >
+                  <HeartIcon
+                    className={cn(
+                      "size-3.5",
+                      starredWords.has(normalizeReadingPhrase(selectedWord))
+                        ? "fill-[var(--reader-red)] text-[var(--reader-red)]"
+                        : "text-[var(--reader-muted)]",
+                    )}
+                  />
+                </button>
+                <button
+                  type="button"
+                  aria-label="编辑笔记"
+                  className="rounded p-0.5 hover:bg-[var(--reader-surface-2)]"
+                  onClick={() => onTabChange("words")}
+                >
+                  <PencilIcon className="size-3 text-[var(--reader-muted)]" />
+                </button>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
                 <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 font-sans">
@@ -306,15 +343,29 @@ export function ReadingAnalysisPanel({
                   <span className="font-mono text-[10px] text-[var(--reader-muted)]">
                     ×{item.count}
                   </span>
-                  <HeartIcon
-                    className={cn(
-                      "size-3.5",
-                      markedWords.has(item.normalized)
-                        ? "fill-[var(--reader-red)] text-[var(--reader-red)]"
-                        : "text-[var(--reader-muted)]",
-                    )}
-                  />
-                  <ChevronDownIcon className="size-3 text-[var(--reader-muted)]" />
+                  <button
+                    type="button"
+                    aria-label={
+                      starredWords.has(item.normalized)
+                        ? `取消收藏 ${item.phrase}`
+                        : `收藏 ${item.phrase}`
+                    }
+                    aria-pressed={starredWords.has(item.normalized)}
+                    className="rounded p-0.5 hover:bg-[var(--reader-surface)]"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      toggleStarForWord(item.phrase)
+                    }}
+                  >
+                    <HeartIcon
+                      className={cn(
+                        "size-3.5",
+                        starredWords.has(item.normalized)
+                          ? "fill-[var(--reader-red)] text-[var(--reader-red)]"
+                          : "text-[var(--reader-muted)]",
+                      )}
+                    />
+                  </button>
                 </span>
                 {item.phonetic ? (
                   <span className="font-sans text-[10px] text-[var(--reader-muted)]">

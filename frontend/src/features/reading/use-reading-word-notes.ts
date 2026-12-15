@@ -187,6 +187,18 @@ export function useReadingWordNotes(articleKey: string) {
     [commit, notes],
   )
 
+  const toggleStar = useCallback(
+    (note: ReadingWordNote, starred: boolean) => {
+      const next: ReadingWordNote = {
+        ...note,
+        ...(starred ? { starred: true } : { starred: undefined }),
+        updatedAt: new Date().toISOString(),
+      }
+      updateNote(next)
+    },
+    [updateNote],
+  )
+
   const addPhrase = useCallback(
     (
       note: ReadingWordNote,
@@ -221,6 +233,7 @@ export function useReadingWordNotes(articleKey: string) {
     ensureNote,
     updateNote,
     markDeleted,
+    toggleStar,
     addPhrase,
     removePhrase,
   }

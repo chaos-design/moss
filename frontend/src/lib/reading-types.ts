@@ -98,6 +98,8 @@ export type ReadingWordNote = {
   normalizedPhrase: string
   translation?: string
   note?: string
+  /** 是否已收藏（词卡/词表爱心）；本机与云端同步。 */
+  starred?: boolean
   relatedPhrases: ReadingRelatedPhrase[]
   sourceParagraphIndex: number
   sourceSentenceIndex: number

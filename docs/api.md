@@ -68,7 +68,7 @@ OpenAI 兼容模型若因推理过程耗尽输出预算而返回 `finish_reason=
 | PUT | `{ "note": ReadingWordNote }` | `{ "data": { "stored": true } }` |
 | DELETE | `?clientId=<1-160 字符>` | `{ "data": { "stored": true } }` |
 
-`ReadingWordNote` 的核心字段为 `clientId`、`articleKey`、`phrase`、`normalizedPhrase`、`relatedPhrases`、`sourceParagraphIndex`、`sourceSentenceIndex`、`createdAt`、`updatedAt`、`deletedAt`。`relatedPhrases` 最多 20 条，每条 `phrase` 不超过 120 字符，`translation` / `note` 不超过 300 字符；重复词组、身份不一致与超长字段返回 400。DELETE 写 `deleted_at` 墓碑，不物理删除。401 表示未登录，429 表示共用 `reading` 桶超限，503 表示认证服务不可用，502 表示数据库读写失败。演示模式返回 `cloudAvailable: false` 或 `stored: false`，本机写入不受影响。
+`ReadingWordNote` 的核心字段为 `clientId`、`articleKey`、`phrase`、`normalizedPhrase`、`translation`、`note`、`starred`、`relatedPhrases`、`sourceParagraphIndex`、`sourceSentenceIndex`、`createdAt`、`updatedAt`、`deletedAt`。`starred` 为可选布尔（收藏标记，词卡爱心落地为持久数据）；`relatedPhrases` 最多 20 条，每条 `phrase` 不超过 120 字符，`translation` / `note` 不超过 300 字符；重复词组、身份不一致与超长字段返回 400。DELETE 写 `deleted_at` 墓碑，不物理删除。401 表示未登录，429 表示共用 `reading` 桶超限，503 表示认证服务不可用，502 表示数据库读写失败。演示模式返回 `cloudAvailable: false` 或 `stored: false`，本机写入不受影响。
 
 ## WebSocket `/v1/asr/stream`
 

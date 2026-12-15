@@ -7,10 +7,14 @@ import { Button } from "@/components/ui/button"
 import { ReaderToolbar } from "@/features/reading/reader-toolbar"
 import { ReadingAnalysisPanel } from "@/features/reading/reading-analysis-panel"
 import { ReadingBookView } from "@/features/reading/reading-book-view"
+import { isReadingWordStarred, type WordCardSpeech } from "@/features/reading/reading-word-card"
 import { useReadingArticles } from "@/features/reading/use-reading-articles"
 import { useReadingPrefs } from "@/features/reading/use-reading-prefs"
 import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
+import { useLocalTts } from "@/features/speech/use-local-tts"
+import { lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { normalizeReadingPhrase } from "@/lib/reading-page"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
 
 const panelTabs: Array<{ value: ReadingPanelTab; label: string }> = [
@@ -57,6 +61,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const currentProgress = progress
   const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
   const bookmarked = currentProgress.bookmarks.includes(currentProgress.paragraphIndex)
+  const { speak, stop, playbackState } = useLocalTts()
 
   function selectWord(word: string, fromSentence: ReadingSentence, paragraphIndex: number) {
     if (!word) return
@@ -70,6 +75,33 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
 
   function toggleBookmark() {
     bookmark(currentProgress.paragraphIndex)
+  }
+
+  // 词组浮窗能力：收藏落到词注 starred（本机 + 云端），编辑跳面板词注表单，
+  // 语音走本机 TTS 通道（朗读例句或词本身；服务不可用则静默降级）。
+  const wordCard: WordCardSpeech = {
+    isStarred: (phrase) => isReadingWordStarred(wordNotes.notes, phrase),
+    onToggleStar: (phrase, starred) => {
+      const key = normalizeReadingPhrase(phrase)
+      const note =
+        wordNotes.notes.find((item) => item.normalizedPhrase === key) ??
+        wordNotes.ensureNote(phrase, {
+          paragraphIndex: selectedParagraphIndex,
+          sentenceIndex: currentProgress.sentenceIndex,
+        })
+      wordNotes.toggleStar(note, starred)
+    },
+    onEdit: (phrase) => {
+      setSelectedWord(phrase)
+      setPanelTab("words")
+    },
+    speak: (phrase) => {
+      const entry = lookupReaderDictionary(phrase)
+      const text = entry?.example ?? phrase
+      void speak(text).catch(() => undefined)
+    },
+    stopSpeaking: () => stop(),
+    speaking: playbackState === "playing" || playbackState === "loading",
   }
 
   return (
@@ -103,6 +135,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             phraseHighlight={prefs.phraseHighlight}
             showTranslation={prefs.showTranslation}
             pairedLayout={prefs.pairedLayout}
+            wordCard={wordCard}
           />
         </main>
 

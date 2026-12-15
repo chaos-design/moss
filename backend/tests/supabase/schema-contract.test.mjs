@@ -150,6 +150,7 @@ test("reading word notes are owner-scoped, bounded and tombstoned", async () => 
     assert.match(sql, /unique \(user_id, article_key, normalized_phrase\)/)
     assert.match(sql, /jsonb_array_length\(related_phrases\) <= 20/)
     assert.match(sql, /deleted_at timestamptz/)
+    assert.match(sql, /starred boolean not null default false/)
     assert.match(sql, /alter table public\.reading_word_notes enable row level security;/)
     assert.match(sql, /create policy "users manage own reading word notes"/)
     assert.match(sql, /reading_word_notes_user_article_idx/)

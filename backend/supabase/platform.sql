@@ -258,6 +258,7 @@ create table public.reading_word_notes (
   normalized_phrase text not null check (char_length(normalized_phrase) between 1 and 120),
   translation text check (translation is null or char_length(translation) <= 300),
   note text check (note is null or char_length(note) <= 300),
+  starred boolean not null default false,
   related_phrases jsonb not null default '[]'::jsonb
     check (jsonb_typeof(related_phrases) = 'array')
     check (jsonb_array_length(related_phrases) <= 20),
