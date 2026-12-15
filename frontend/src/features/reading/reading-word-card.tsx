@@ -114,7 +114,7 @@ export function ReadingWordCard({
       ref={cardRef}
       data-reader-card=""
       className={cn(
-        "reader-word-card fixed z-50 hidden flex-col gap-2 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
+        "reader-root reader-word-card fixed z-50 hidden flex-col gap-2 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
         pos && "flex",
       )}
       style={{

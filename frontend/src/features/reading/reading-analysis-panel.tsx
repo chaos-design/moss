@@ -4,14 +4,12 @@ import {
   BookmarkIcon,
   ChevronRightIcon,
   HeartIcon,
-  PencilIcon,
   type SparklesIcon,
   Volume2Icon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
-import { ExpressionText } from "@/components/expression-text"
 import { useLearningMemory } from "@/components/learning-memory-provider"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ReaderMascot } from "@/features/reading/reader-mascot"
@@ -19,6 +17,7 @@ import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-impor
 import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { expressionSceneCategoryLabels } from "@/lib/expression-library"
+import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
 import { createExpressionMemoryItemId } from "@/lib/memory"
 import { lookupReaderDictionary } from "@/lib/reader-dictionary"
 import { getReadingStats, normalizeReadingPhrase } from "@/lib/reading-page"
@@ -66,7 +65,6 @@ export function ReadingAnalysisPanel({
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
-  const [translationOpen, setTranslationOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
   const match = selectedWord ? matchPhraseToLibrary(selectedWord) : null
@@ -81,8 +79,6 @@ export function ReadingAnalysisPanel({
       })
     : null
   const stats = getReadingStats(article, progress, wordNotes.notes)
-  const wordOccurrences = countWordOccurrences(article, selectedWord)
-  const dictionaryEntry = selectedWord ? lookupReaderDictionary(selectedWord) : undefined
   const totalSentences = article.paragraphs.reduce(
     (sum, paragraph) => sum + paragraph.sentences.length,
     0,
@@ -132,14 +128,6 @@ export function ReadingAnalysisPanel({
     )
   }
 
-  const vocabNote = selectedWord
-    ? sentence?.vocabulary.find(
-        (item) => normalizeReadingPhrase(item.text) === normalizeReadingPhrase(selectedWord),
-      )?.note
-    : undefined
-  const senses =
-    dictionaryEntry?.senses ?? (vocabNote ? [{ pos: "词", meaning: vocabNote }] : [])
-
   return (
     <aside className="reader-scrollbar flex max-h-[45svh] min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-[var(--reader-border)] bg-[var(--reader-surface)] lg:max-h-none lg:w-[288px]">
       <Tabs
@@ -179,206 +167,107 @@ export function ReadingAnalysisPanel({
             </span>
           </div>
 
-          {selectedWord ? (
-            <section className="flex flex-col gap-2">
-              <div className="flex items-center gap-1.5">
-                <span className="size-1.5 shrink-0 rounded-full bg-[var(--reader-accent)]" />
-                <h3 className="min-w-0 flex-1 truncate font-serif text-sm font-semibold">
-                  {selectedWord}
-                </h3>
-                {wordOccurrences > 0 ? (
-                  <span className="font-mono text-[10px] text-[var(--reader-muted)]">
-                    ×{wordOccurrences}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  aria-label={
-                    starredWords.has(normalizeReadingPhrase(selectedWord)) ? "取消收藏" : "收藏"
-                  }
-                  aria-pressed={starredWords.has(normalizeReadingPhrase(selectedWord))}
-                  className="rounded p-0.5 hover:bg-[var(--reader-surface-2)]"
-                  onClick={() => toggleStarForWord(selectedWord)}
-                >
-                  <HeartIcon
-                    className={cn(
-                      "size-3.5",
-                      starredWords.has(normalizeReadingPhrase(selectedWord))
-                        ? "fill-[var(--reader-red)] text-[var(--reader-red)]"
-                        : "text-[var(--reader-muted)]",
-                    )}
-                  />
-                </button>
-                <button
-                  type="button"
-                  aria-label="编辑笔记"
-                  className="rounded p-0.5 hover:bg-[var(--reader-surface-2)]"
-                  onClick={() => onTabChange("words")}
-                >
-                  <PencilIcon className="size-3 text-[var(--reader-muted)]" />
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
-                <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 font-sans">
-                  us
-                </span>
-                <span className="font-sans">{dictionaryEntry?.phonetic ?? ""}</span>
-                {dictionaryEntry?.phonetic ? <Volume2Icon className="size-3" /> : null}
-              </div>
-              {senses.length > 0 ? (
-                <div className="flex flex-col gap-1">
-                  {senses.map((sense, index) => (
-                    <div key={index} className="flex gap-1.5 text-[11px] leading-4">
-                      <span className="shrink-0 rounded-sm bg-[var(--reader-surface-2)] px-1 font-sans text-[10px] text-[var(--reader-muted)]">
-                        {sense.pos}
-                      </span>
-                      <span>{sense.meaning}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[11px] text-[var(--reader-muted)]">
-                  点选正文词组后展示释义与用法。
-                </p>
-              )}
-              {dictionaryEntry?.example ? (
-                <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-2 text-[11px] leading-4">
-                  <span className="font-serif italic">{dictionaryEntry.example}</span>
-                  <span className="text-[var(--reader-muted)]">
-                    {dictionaryEntry.exampleTranslation}
-                  </span>
-                </div>
-              ) : null}
-              {matchedItem ? (
-                <div className="flex flex-col gap-1.5 border-t border-[var(--reader-border)] pt-2 text-[11px] leading-4 text-[var(--reader-muted)]">
-                  {matchedItem.why ? (
-                    <InfoRow label="组合推理">{matchedItem.why}</InfoRow>
-                  ) : null}
-                  {matchedItem.usage ? (
-                    <InfoRow label="使用场景">{matchedItem.usage}</InfoRow>
-                  ) : null}
-                  {matchedItem.memoryTip ? (
-                    <InfoRow label="记忆提示">{matchedItem.memoryTip}</InfoRow>
-                  ) : null}
-                  {matchedItem.example ? (
-                    <blockquote className="rounded-r-md border-l-2 border-[var(--reader-accent)] bg-[var(--reader-surface-2)] px-2 py-1.5 font-serif">
-                      <p>
-                        <ExpressionText
-                          text={matchedItem.example}
-                          phrase={matchedItem.phrase}
-                        />
-                        <button
-                          type="button"
-                          aria-expanded={translationOpen}
-                          className="ml-1 text-[10px] text-[var(--reader-muted)]"
-                          onClick={() => setTranslationOpen((current) => !current)}
-                        >
-                          {translationOpen ? "收起" : "译文"}
-                        </button>
-                      </p>
-                      {translationOpen && matchedItem.exampleTranslation ? (
-                        <span className="mt-1 block font-sans text-[10px] text-[var(--reader-muted)]">
-                          {matchedItem.exampleTranslation}
-                        </span>
-                      ) : null}
-                    </blockquote>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="flex flex-wrap gap-1.5">
-                {matchedItem ? (
-                  <button
-                    type="button"
-                    className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] font-medium text-white"
-                    style={{ background: "var(--reader-accent)" }}
-                    onClick={addToReview}
-                  >
-                    加入复习
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="inline-flex h-7 items-center rounded-md border px-2.5 text-[11px]"
-                    style={{
-                      borderColor: "var(--reader-accent)",
-                      color: "var(--reader-accent)",
-                      background: "var(--reader-accent-soft)",
-                    }}
-                    onClick={() => setImportOpen(true)}
-                  >
-                    快速导入表达库
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
-                  onClick={() => router.push("/workspace/conversation")}
-                >
-                  带入会话
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
-                  onClick={() => router.push("/workspace/expressions")}
-                >
-                  去表达库
-                </button>
-              </div>
-            </section>
-          ) : null}
-
-          <div className="flex flex-col gap-2">
-            {pageWords.slice(0, 12).map((item) => (
-              <button
-                key={item.phrase}
-                type="button"
-                onClick={() => onSelectWord?.(item.phrase)}
-                className="flex flex-col gap-1 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] px-2 py-1.5 text-left"
-              >
-                <span className="flex items-center gap-1.5">
-                  <span className="size-1.5 shrink-0 rounded-full bg-[var(--reader-accent)]" />
-                  <span className="min-w-0 flex-1 truncate font-serif text-xs font-medium">
-                    {item.phrase}
-                  </span>
-                  <span className="font-mono text-[10px] text-[var(--reader-muted)]">
-                    ×{item.count}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={
-                      starredWords.has(item.normalized)
-                        ? `取消收藏 ${item.phrase}`
-                        : `收藏 ${item.phrase}`
-                    }
-                    aria-pressed={starredWords.has(item.normalized)}
-                    className="rounded p-0.5 hover:bg-[var(--reader-surface)]"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      toggleStarForWord(item.phrase)
-                    }}
-                  >
-                    <HeartIcon
+          <div className="flex flex-col gap-1.5">
+            {(pageWords.length > 0
+              ? pageWords
+              : [
+                  {
+                    phrase: selectedWord,
+                    normalized: normalizeReadingPhrase(selectedWord),
+                    count: 0,
+                    sentence: null,
+                  },
+                ]
+            )
+              .slice(0, 12)
+              .map((item) => {
+                const active = selectedWord.toLowerCase() === item.phrase.toLowerCase()
+                const isStar = starredWords.has(item.normalized)
+                return (
+                  <div key={item.normalized || item.phrase} className="min-w-0">
+                    <div
                       className={cn(
-                        "size-3.5",
-                        starredWords.has(item.normalized)
-                          ? "fill-[var(--reader-red)] text-[var(--reader-red)]"
-                          : "text-[var(--reader-muted)]",
+                        "flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5",
+                        active && "bg-[var(--reader-surface-2)]",
                       )}
-                    />
-                  </button>
-                </span>
-                {item.phonetic ? (
-                  <span className="font-sans text-[10px] text-[var(--reader-muted)]">
-                    us {item.phonetic}
-                  </span>
-                ) : null}
-                {item.meaning ? (
-                  <span className="line-clamp-2 text-[10px] leading-4 text-[var(--reader-muted)]">
-                    {item.meaning}
-                  </span>
-                ) : null}
-              </button>
-            ))}
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={active}
+                        onClick={() => onSelectWord?.(item.phrase)}
+                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                      >
+                        <span className="size-1.5 shrink-0 rounded-full bg-[var(--reader-accent)]" />
+                        <span
+                          className={cn(
+                            "min-w-0 flex-1 truncate font-medium",
+                            active ? "text-[13px]" : "text-xs",
+                          )}
+                        >
+                          {item.phrase}
+                        </span>
+                        {item.count > 0 ? (
+                          <span className="rounded-full bg-[var(--reader-surface)] px-1.5 font-mono text-[10px] text-[var(--reader-muted)]">
+                            ×{item.count}
+                          </span>
+                        ) : null}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={isStar ? `取消收藏 ${item.phrase}` : `收藏 ${item.phrase}`}
+                        aria-pressed={isStar}
+                        className="rounded p-0.5 hover:bg-[var(--reader-surface)]"
+                        onClick={() => toggleStarForWord(item.phrase)}
+                      >
+                        <HeartIcon
+                          className={cn(
+                            "size-3.5",
+                            isStar
+                              ? "fill-[var(--reader-red)] text-[var(--reader-red)]"
+                              : "text-[var(--reader-muted)]",
+                          )}
+                        />
+                      </button>
+                      <ChevronRightIcon
+                        className={cn(
+                          "size-3.5 shrink-0 text-[var(--reader-muted)] transition-transform",
+                          active && "-rotate-90",
+                        )}
+                      />
+                    </div>
+
+                    {active ? (
+                      <div className="flex flex-col gap-2 px-2 pb-2.5 pt-1">
+                        {item.phonetic ? (
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
+                            <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 font-sans text-[10px]">
+                              us
+                            </span>
+                            <span className="font-mono text-[11px]">/{item.phonetic}/</span>
+                            <Volume2Icon className="size-3" />
+                          </div>
+                        ) : null}
+                        {item.meaning ? (
+                          <p className="text-[11px] leading-5 text-[var(--reader-text)]">
+                            {item.meaning}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-[var(--reader-muted)]">
+                            点选正文词组后展示释义与用法。
+                          </p>
+                        )}
+                        <WordDetailActions
+                          matchedItem={matchedItem}
+                          onAddToReview={addToReview}
+                          onImport={() => setImportOpen(true)}
+                          onGoConversation={() => router.push("/workspace/conversation")}
+                          onGoExpressions={() => router.push("/workspace/expressions")}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })}
           </div>
 
           <ReadingWordNotesPanel
@@ -513,6 +402,74 @@ export function ReadingAnalysisPanel({
   )
 }
 
+/** 选中词条展开区内的出口动作：加入复习 / 快速导入 / 带入会话 / 去表达库。 */
+function WordDetailActions({
+  matchedItem,
+  onAddToReview,
+  onImport,
+  onGoConversation,
+  onGoExpressions,
+}: {
+  matchedItem: ExpressionLibraryItem | null
+  onAddToReview: () => void
+  onImport: () => void
+  onGoConversation: () => void
+  onGoExpressions: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {matchedItem ? (
+        <>
+          {matchedItem.why ? <InfoRow label="组合推理">{matchedItem.why}</InfoRow> : null}
+          {matchedItem.usage ? <InfoRow label="使用场景">{matchedItem.usage}</InfoRow> : null}
+          {matchedItem.memoryTip ? (
+            <InfoRow label="记忆提示">{matchedItem.memoryTip}</InfoRow>
+          ) : null}
+        </>
+      ) : null}
+      <div className="flex flex-wrap gap-1.5">
+        {matchedItem ? (
+          <button
+            type="button"
+            className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] font-medium text-white"
+            style={{ background: "var(--reader-accent)" }}
+            onClick={onAddToReview}
+          >
+            加入复习
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex h-7 items-center rounded-md border px-2.5 text-[11px]"
+            style={{
+              borderColor: "var(--reader-accent)",
+              color: "var(--reader-accent)",
+              background: "var(--reader-accent-soft)",
+            }}
+            onClick={onImport}
+          >
+            快速导入表达库
+          </button>
+        )}
+        <button
+          type="button"
+          className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
+          onClick={onGoConversation}
+        >
+          带入会话
+        </button>
+        <button
+          type="button"
+          className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
+          onClick={onGoExpressions}
+        >
+          去表达库
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function LegendDot({ color, label, value }: { color: string; label: string; value: number }) {
   return (
     <span className="inline-flex items-center gap-1">
@@ -630,20 +587,6 @@ function getPageIndexes(progress: ReadingProgress, total: number): number[] {
   return Array.from({ length: size }, (_, offset) => start + offset).filter(
     (index) => index < total,
   )
-}
-
-function countWordOccurrences(article: ReadingArticle, word: string): number {
-  const key = normalizeReadingPhrase(word)
-  if (!key) return 0
-  let count = 0
-  for (const paragraph of article.paragraphs) {
-    for (const sentence of paragraph.sentences) {
-      for (const token of normalizeReadingPhrase(sentence.english).split(" ")) {
-        if (token === key) count += 1
-      }
-    }
-  }
-  return count
 }
 
 /** 供设置面板复用的下拉箭头图标导出。 */

@@ -44,6 +44,7 @@ export function ReadingBookView({
   phraseHighlight = true,
   showTranslation = true,
   pairedLayout = "balanced",
+  pageWidth = "medium",
   wordCard,
 }: {
   article: ReadingArticle
@@ -59,6 +60,8 @@ export function ReadingBookView({
   /** 显示译文：正文段落下方展示中文翻译。默认开启。 */
   showTranslation?: boolean
   pairedLayout?: "balanced" | "compact"
+  /** 页宽：作用在正文容器的最大宽度。 */
+  pageWidth?: "narrow" | "medium" | "wide"
   /** 词组浮窗的能力注入：收藏状态与动作、编辑入口、语音播放。 */
   wordCard?: WordCardSpeech
 }) {
@@ -113,10 +116,20 @@ export function ReadingBookView({
     setPeek({ phrase, anchor })
   }
 
+  // 页宽：作用在正文容器的最大宽度。
+  const pageWidthClass = { narrow: "max-w-2xl", medium: "max-w-3xl", wide: "max-w-4xl" }[
+    pageWidth
+  ]
+
   if (progress.view === "scroll") {
     return (
       <>
-        <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-5 px-4 py-8 sm:px-10 sm:py-10">
+        <div
+          className={cn(
+            "mx-auto flex w-full min-w-0 flex-col gap-5 px-4 py-8 sm:px-10 sm:py-10",
+            pageWidthClass,
+          )}
+        >
           {article.paragraphs.map((paragraph) => (
             <BookPage
               key={paragraph.index}
@@ -155,12 +168,18 @@ export function ReadingBookView({
 
   return (
     <>
-      <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col px-6 py-6 sm:px-10 sm:py-10">
+      <div
+        className={cn(
+          "mx-auto flex w-full min-h-full flex-col px-6 py-6 sm:px-10 sm:py-10",
+          isPaired ? "max-w-5xl" : pageWidthClass,
+        )}
+      >
         <div className="relative flex min-h-[70svh] flex-1 items-stretch">
           <div
             className={cn(
-              "grid min-w-0 flex-1 rounded-lg border bg-[var(--reader-surface)] p-7 shadow-[0_18px_50px_-30px_rgba(0,0,0,0.65)] sm:p-10",
-              isPaired ? "lg:grid-cols-2" : "mx-auto max-w-3xl",
+              "grid min-w-0 flex-1 p-1",
+              isPaired ? "lg:grid-cols-2" : "mx-auto w-full",
+              !isPaired && pageWidthClass,
               isPaired && pairedLayout === "compact" ? "lg:gap-5" : "lg:gap-10",
             )}
           >
@@ -355,17 +374,31 @@ function SentenceWords({
                 const isSelected = selectedWord.toLowerCase() === clean.toLowerCase()
                 const isVocab =
                   Boolean(lookupReaderDictionary(clean)) || Boolean(vocabNote(word))
+                const vocabStyle = isVocab
+                  ? annotation === "opacity"
+                    ? { opacity: 0.45 }
+                    : annotation === "underline"
+                      ? wavyStyle
+                      : undefined
+                  : undefined
+                const vocabClass = isVocab
+                  ? annotation === "highlight"
+                    ? "bg-[var(--reader-highlight)] text-[var(--reader-green)]"
+                    : annotation === "underline"
+                      ? "text-[var(--reader-green)]"
+                      : undefined
+                  : undefined
                 return (
                   <button
                     key={`w-${segmentIndex}-${wordIndex}`}
                     type="button"
                     className={cn(
                       "group relative rounded-sm px-px",
-                      isVocab && annotation !== "opacity" && "text-[var(--reader-green)]",
+                      vocabClass,
                       isSelected &&
                         "rounded border border-[var(--reader-red)] bg-[var(--reader-selected)] px-0.5",
                     )}
-                    style={isVocab && annotation === "underline" ? wavyStyle : undefined}
+                    style={isSelected ? undefined : vocabStyle}
                     onClick={() => onSelectWord(clean, sentence, paragraphIndex)}
                   >
                     {word}

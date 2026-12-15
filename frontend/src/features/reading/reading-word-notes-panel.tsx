@@ -1,6 +1,6 @@
 "use client"
 
-import { Edit2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import { Edit2Icon, LoaderCircleIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { requestGeneratedExpressions } from "@/features/expressions/expression-generation-client"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { normalizeReadingPhrase } from "@/lib/reading-page"
 import type { ReadingProgress, ReadingWordNote } from "@/lib/reading-types"
@@ -37,11 +38,35 @@ export function ReadingWordNotesPanel({
   const [translation, setTranslation] = useState("")
   const [note, setNote] = useState("")
   const [editingKey, setEditingKey] = useState<string | null>(null)
+  const [generating, setGenerating] = useState(false)
 
   const normalizedSelected = normalizeReadingPhrase(selectedWord)
   const currentNote = wordNotes.notes.find(
     (item) => item.normalizedPhrase === normalizedSelected,
   )
+
+  // AI 生成：围绕当前词补一个可迁移的相关词组，预填词组/含义/备注三栏，
+  // 用户确认后再走补充/更新流程。生成失败保留手工填写路径。
+  async function generateRelated() {
+    if (!selectedWord || generating) {
+      return
+    }
+    setGenerating(true)
+    try {
+      const items = await requestGeneratedExpressions([selectedWord])
+      const generated = items[0]
+      if (generated?.phrase) {
+        setPhrase(generated.phrase)
+        setTranslation(generated.meaning ?? "")
+        setNote(generated.why ?? "")
+        setEditingKey(null)
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "AI 生成失败，可手工填写。")
+    } finally {
+      setGenerating(false)
+    }
+  }
 
   function resetForm() {
     setPhrase("")
@@ -233,6 +258,20 @@ export function ReadingWordNotesPanel({
           <Button type="button" size="sm" onClick={submit} disabled={!selectedWord}>
             <PlusIcon data-icon="inline-start" />
             {editingKey ? "更新词组" : "补充词组"}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!selectedWord || generating}
+            onClick={() => void generateRelated()}
+          >
+            {generating ? (
+              <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+            ) : (
+              <SparklesIcon data-icon="inline-start" />
+            )}
+            AI 生成
           </Button>
           {editingKey ? (
             <Button type="button" size="sm" variant="ghost" onClick={resetForm}>

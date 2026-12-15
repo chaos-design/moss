@@ -28,7 +28,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const router = useRouter()
   const { articles } = useReadingArticles()
   const article: ReadingArticle | undefined = articles.find((a) => a.articleKey === articleKey)
-  const { progress, mark, hideTranslation, setView, bookmark } = useReadingState(articleKey)
+  const { progress, mark, hideTranslation, setView } = useReadingState(articleKey)
   const { prefs, updatePrefs, setPanelTab } = useReadingPrefs()
   const wordNotes = useReadingWordNotes(articleKey)
   const [selectedWord, setSelectedWord] = useState("")
@@ -61,7 +61,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
 
   const currentProgress = progress
   const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
-  const bookmarked = currentProgress.bookmarks.includes(currentProgress.paragraphIndex)
 
   function selectWord(word: string, fromSentence: ReadingSentence, paragraphIndex: number) {
     if (!word) return
@@ -71,10 +70,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     setPanelTab("words")
     // 本地阅读标记，不写学习事件；学习事件只在「加入复习」时产生。
     mark(`${article?.category ?? "通用"}:${word.toLocaleLowerCase()}`)
-  }
-
-  function toggleBookmark() {
-    bookmark(currentProgress.paragraphIndex)
   }
 
   // 词组浮窗能力：收藏落到词注 starred（本机 + 云端），编辑跳面板词注表单，
@@ -108,8 +103,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
       <ReaderToolbar
         title={article.title}
-        bookmarked={bookmarked}
-        onToggleBookmark={toggleBookmark}
         onBack={() => router.push("/workspace/reading")}
         view={progress.view}
         onViewChange={(view) => {
@@ -135,6 +128,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             phraseHighlight={prefs.phraseHighlight}
             showTranslation={prefs.showTranslation}
             pairedLayout={prefs.pairedLayout}
+            pageWidth={prefs.pageWidth}
             wordCard={wordCard}
           />
         </main>

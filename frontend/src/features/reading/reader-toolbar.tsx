@@ -3,7 +3,6 @@
 import {
   ArrowLeftToLineIcon,
   BookmarkIcon,
-  CheckIcon,
   LanguagesIcon,
   MinusIcon,
   PlusIcon,
@@ -24,8 +23,6 @@ import { cn } from "@/lib/utils"
 /** 阅读器顶部工具栏：返回 / 加入书签 / 书名 / 右侧功能图标与两组设置弹层。 */
 export function ReaderToolbar({
   title,
-  bookmarked,
-  onToggleBookmark,
   onBack,
   view,
   onViewChange,
@@ -33,8 +30,6 @@ export function ReaderToolbar({
   onPrefsChange,
 }: {
   title: string
-  bookmarked: boolean
-  onToggleBookmark: () => void
   onBack: () => void
   view: ReadingView
   onViewChange: (view: ReadingView) => void
@@ -53,25 +48,13 @@ export function ReaderToolbar({
           size="icon-sm"
           aria-label="返回语篇列表"
           onClick={onBack}
-          className="rounded-full border"
-          style={{ borderColor: "var(--reader-border)" }}
+          className="size-7 rounded-md"
         >
-          <ArrowLeftToLineIcon className="size-3.5" aria-hidden="true" />
+          <ArrowLeftToLineIcon className="size-4" aria-hidden="true" />
         </Button>
-        <button
-          type="button"
-          onClick={onToggleBookmark}
-          className={cn(
-            "ml-1 inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90",
-          )}
-          style={{ background: "var(--reader-accent)" }}
-        >
-          {bookmarked ? <CheckIcon className="size-3" /> : <PlusIcon className="size-3" />}
-          {bookmarked ? "已加书签" : "加入书签"}
-        </button>
       </div>
 
-      <h1 className="pointer-events-none absolute left-1/2 hidden max-w-[42%] -translate-x-1/2 truncate font-serif text-xs text-[var(--reader-muted)] sm:block sm:max-w-none">
+      <h1 className="pointer-events-none absolute left-1/2 hidden max-w-[46%] -translate-x-1/2 truncate font-serif text-sm text-[var(--reader-text)] sm:block sm:max-w-none">
         {title}
       </h1>
 
@@ -285,20 +268,26 @@ function ReaderStylePopover({
         <PopoverTitle title="样式设置" />
         <p className="mt-3 text-[10px] text-[var(--reader-muted)]">阅读模式</p>
         <div
-          className="mt-1 grid grid-cols-2 gap-0.5 rounded-md p-0.5"
+          className="mt-1 grid grid-cols-3 gap-0.5 rounded-md p-0.5"
           style={{ background: "var(--reader-surface-2)" }}
         >
-          {(["paired", "scroll"] as const).map((mode) => (
+          {(
+            [
+              ["scroll", "滚动"],
+              ["single", "单页"],
+              ["paired", "双栏"],
+            ] as const
+          ).map(([mode, label]) => (
             <button
               key={mode}
               type="button"
-              onClick={() => onViewChange(mode === "paired" ? "paired" : "scroll")}
+              onClick={() => onViewChange(mode)}
               className={cn(
                 "rounded-sm py-1 text-[11px]",
                 view === mode && "bg-[var(--reader-accent)] text-white",
               )}
             >
-              {mode === "paired" ? "双栏" : "滚动"}
+              {label}
             </button>
           ))}
         </div>
