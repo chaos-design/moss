@@ -34,6 +34,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const [selectedWord, setSelectedWord] = useState("")
   const [selectedSentence, setSelectedSentence] = useState<ReadingSentence | null>(null)
   const [selectedParagraphIndex, setSelectedParagraphIndex] = useState(0)
+  const { speak, stop, playbackState } = useLocalTts()
 
   if (!progress) {
     return (
@@ -61,7 +62,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const currentProgress = progress
   const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
   const bookmarked = currentProgress.bookmarks.includes(currentProgress.paragraphIndex)
-  const { speak, stop, playbackState } = useLocalTts()
 
   function selectWord(word: string, fromSentence: ReadingSentence, paragraphIndex: number) {
     if (!word) return
