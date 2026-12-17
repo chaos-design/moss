@@ -1,7 +1,7 @@
 "use client"
 
 import {
-  ArrowLeftToLineIcon,
+  ArrowLeftIcon,
   BookmarkIcon,
   LanguagesIcon,
   MinusIcon,
@@ -50,7 +50,7 @@ export function ReaderToolbar({
           onClick={onBack}
           className="size-7 rounded-md"
         >
-          <ArrowLeftToLineIcon className="size-4" aria-hidden="true" />
+          <ArrowLeftIcon className="size-4" aria-hidden="true" />
         </Button>
       </div>
 

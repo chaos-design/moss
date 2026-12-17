@@ -226,6 +226,7 @@ export function ReadingWordNotesPanel({
             value={phrase}
             maxLength={120}
             placeholder="例如：start a conversation"
+            className="placeholder:text-xs"
             onChange={(event) => setPhrase(event.target.value)}
           />
         </div>
@@ -238,6 +239,7 @@ export function ReadingWordNotesPanel({
             value={translation}
             maxLength={300}
             placeholder="例如：开启对话"
+            className="placeholder:text-xs"
             onChange={(event) => setTranslation(event.target.value)}
           />
         </div>
@@ -251,17 +253,18 @@ export function ReadingWordNotesPanel({
             maxLength={300}
             rows={2}
             placeholder="可选：语境或搭配限制"
+            className="placeholder:text-xs"
             onChange={(event) => setNote(event.target.value)}
           />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={submit} disabled={!selectedWord}>
+        <div className="flex items-center gap-1.5">
+          <Button type="button" size="xs" onClick={submit} disabled={!selectedWord}>
             <PlusIcon data-icon="inline-start" />
             {editingKey ? "更新词组" : "补充词组"}
           </Button>
           <Button
             type="button"
-            size="sm"
+            size="xs"
             variant="outline"
             disabled={!selectedWord || generating}
             onClick={() => void generateRelated()}
@@ -274,22 +277,24 @@ export function ReadingWordNotesPanel({
             AI 生成
           </Button>
           {editingKey ? (
-            <Button type="button" size="sm" variant="ghost" onClick={resetForm}>
+            <Button type="button" size="xs" variant="ghost" onClick={resetForm}>
               取消编辑
             </Button>
           ) : null}
           {currentNote ? (
             <Button
               type="button"
-              size="sm"
+              size="icon-xs"
               variant="ghost"
+              className="text-destructive hover:text-destructive"
+              aria-label="删除本词笔记"
+              title="删除本词笔记"
               onClick={() => {
                 wordNotes.markDeleted(currentNote)
                 resetForm()
               }}
             >
-              <Trash2Icon data-icon="inline-start" />
-              删除本词笔记
+              <Trash2Icon />
             </Button>
           ) : null}
         </div>

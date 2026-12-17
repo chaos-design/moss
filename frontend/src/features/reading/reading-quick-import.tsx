@@ -4,6 +4,7 @@ import { LoaderCircleIcon, SaveIcon, SparklesIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth-provider"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -145,27 +146,48 @@ export function ReadingQuickImportDialog({
         </DialogHeader>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-4">
-          {!value && !generating ? (
-            <div className="flex flex-col gap-3">
-              <p className="text-sm text-muted-foreground">
-                还没有候选字段。点「生成导入数据」让 AI 根据这个表达补齐含义、推导与例句。
-              </p>
-              <Button type="button" onClick={() => void generate()}>
-                <SparklesIcon data-icon="inline-start" />
-                生成导入数据
-              </Button>
-            </div>
-          ) : null}
+          {!value ? (
+            <div className="flex flex-col gap-4">
+              <Alert>
+                <SparklesIcon />
+                <AlertTitle>用 AI 补全导入字段</AlertTitle>
+                <AlertDescription>
+                  根据划选表达补齐含义、语义推导与例句；来源语篇与原句自动带入，确认后写入表达库。
+                  {localOnlySuffix ? ` ${localOnlySuffix}` : ""}
+                </AlertDescription>
+              </Alert>
 
-          {generating ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
-              正在生成候选字段…
+              <Field>
+                <FieldLabel>划选表达</FieldLabel>
+                <div className="flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
+                  <span className="font-medium">{phrase}</span>
+                  <span className="text-xs text-muted-foreground">
+                    来自「{selection.articleKey}」：{selection.sourceSentence}
+                  </span>
+                </div>
+              </Field>
+
+              <div className="flex items-center gap-2">
+                <Button type="button" disabled={generating} onClick={() => void generate()}>
+                  {generating ? (
+                    <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                  ) : (
+                    <SparklesIcon data-icon="inline-start" />
+                  )}
+                  {generating ? "正在生成" : "生成导入数据"}
+                </Button>
+                {generating ? (
+                  <span className="text-xs text-muted-foreground">正在生成候选字段…</span>
+                ) : null}
+              </div>
             </div>
           ) : null}
 
           {error ? (
-            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-600">
+            <p
+              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-600"
+              role="alert"
+            >
               {error}
             </p>
           ) : null}
@@ -201,7 +223,12 @@ export function ReadingQuickImportDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="m-0 gap-2">
+        <DialogFooter className="m-0">
+          <div className="flex flex-1 items-center text-xs text-muted-foreground">
+            {status === "demo"
+              ? "演示模式不写入数据库，仅保存本机副本。"
+              : "导入后会先保存到本机，并同步到当前账号的数据库。"}
+          </div>
           <Button
             type="button"
             variant="outline"
