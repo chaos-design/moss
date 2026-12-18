@@ -362,6 +362,21 @@ AI_DEFAULT_MODEL_SERVICE=backup
 
 `AI_API_TYPE` 支持 `chat-completions` 和 `anthropic-messages`；不配置时会根据
 `AI_BASE_URL` 自动推断 Anthropic 官方地址，其他地址默认使用 OpenAI 兼容协议。
+
+可选：把服务端模型服务写在本地文件而非环境变量。维护者可在 `.local/model-services.json`
+（相对 Next.js 运行工作目录，默认即 `frontend/.local/`）放一个与 `AI_MODEL_SERVICES` 相同格式的
+JSON 数组，路径可用 `LOCAL_MODEL_SERVICES_FILE` 覆盖。该文件已加入 `.gitignore`，不会入库。
+当 `AI_MODEL_SERVICES` 环境变量为空时，服务端读取此文件作为服务来源；默认服务选择仍由
+`AI_DEFAULT_MODEL_SERVICE` 决定（未设置或名字不存在时取第一个）：
+
+```json
+[
+  { "name": "primary", "baseUrl": "https://api.deepseek.com/v1", "apiKey": "sk-...", "model": "deepseek-chat", "apiType": "chat-completions" },
+  { "name": "backup", "baseUrl": "https://open.bigmodel.cn/api/paas/v4", "apiKey": "sk-...", "model": "glm-4.5", "apiType": "chat-completions" }
+]
+```
+
+环境变量 `AI_MODEL_SERVICES` 已配置时优先生效，本地文件仅在环境变量为空时兜底。
 浏览器自带模型在生产环境按精确主机名白名单校验，默认已内置主流公共推理主机
 （OpenAI、Anthropic、DeepSeek、智谱国内与国际域名、阿里云百炼、Kimi、MiniMax、
 阶跃星辰、零一万物、百川、硅基流动、火山方舟、腾讯混元、Gemini 兼容层、xAI、Mistral、
@@ -384,7 +399,7 @@ Next.js 服务的内网出口。
 
 三个服务端变量共同构成浏览器自带模型的安全边界与账户删除审计：`AI_ALLOWED_BROWSER_MODEL_HOSTS`（生产 BYOK 主机白名单）、`MODEL_CONFIG_PRIVATE_KEY_BASE64`（BYOK 信封解密私钥）、`ACCOUNT_DELETION_AUDIT_SECRET`（删除审计指纹盐）。以下为每个变量的含义、格式、生成与轮换方法。
 
-**配置来源优先级**：学习者显式提供的浏览器 BYOK 信封优先，因为实际使用的是他自己的密钥，未登录调用者不会消耗服务端密钥；没有 BYOK 时才取服务端 `AI_*` 环境变量（`AI_MODEL_SERVICES` / `AI_DEFAULT_MODEL_SERVICE` 优先，其次 `AI_API_KEY` + `AI_BASE_URL` + `AI_MODEL_NAME`）。鉴权与限流按实际使用的来源判定：BYOK 请求可不登录并按端点分桶，使用服务端密钥时必须登录。
+**配置来源优先级**：学习者显式提供的浏览器 BYOK 信封优先，因为实际使用的是他自己的密钥，未登录调用者不会消耗服务端密钥；没有 BYOK 时才取服务端模型服务——`AI_MODEL_SERVICES` 环境变量优先，未配置时读取本地 `.local/model-services.json`（可用 `LOCAL_MODEL_SERVICES_FILE` 覆盖路径），两者都没有时回退到 `AI_API_KEY` + `AI_BASE_URL` + `AI_MODEL_NAME`。鉴权与限流按实际使用的来源判定：BYOK 请求可不登录并按端点分桶，使用服务端密钥时必须登录。
 
 #### AI_ALLOWED_BROWSER_MODEL_HOSTS
 
