@@ -19,10 +19,12 @@ import type {
 } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
-/** 点词浮层锚点：词组文本 + 锚点按钮视口 rect，供固定定位与自适应翻转。 */
+/** 点词浮层锚点：词组 + 锚点按钮视口 rect + 来源句，供快速导入带入上下文。 */
 type PeekState = {
   phrase: string
   anchor: DOMRect
+  sentence: ReadingSentence
+  paragraphIndex: number
 }
 
 /**
@@ -46,6 +48,7 @@ export function ReadingBookView({
   pairedLayout = "balanced",
   pageWidth = "medium",
   wordCard,
+  onImportPhrase,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -64,6 +67,8 @@ export function ReadingBookView({
   pageWidth?: "narrow" | "medium" | "wide"
   /** 词组浮窗的能力注入：收藏状态与动作、编辑入口、语音播放。 */
   wordCard?: WordCardSpeech
+  /** 词组浮窗快速导入入口：随来源句与段落一起触发导入弹窗。 */
+  onImportPhrase?: (phrase: string, sentence: ReadingSentence, paragraphIndex: number) => void
 }) {
   const textStyle = useMemo(
     () => ({
@@ -112,8 +117,13 @@ export function ReadingBookView({
     phraseHighlight,
   }
 
-  function openPeek(phrase: string, anchor: DOMRect) {
-    setPeek({ phrase, anchor })
+  function openPeek(
+    phrase: string,
+    anchor: DOMRect,
+    sentence: ReadingSentence,
+    paragraphIndex: number,
+  ) {
+    setPeek({ phrase, anchor, sentence, paragraphIndex })
   }
 
   // 页宽：作用在正文容器的最大宽度。
@@ -144,6 +154,9 @@ export function ReadingBookView({
             peek={peek}
             note={vocabNoteFor(peek.phrase, article)}
             wordCard={wordCard}
+            onImportPhrase={(phrase, sentence, paragraphIndex) =>
+              onImportPhrase?.(phrase, sentence, paragraphIndex)
+            }
             onClose={() => setPeek(null)}
           />
         ) : null}
@@ -212,6 +225,9 @@ export function ReadingBookView({
           peek={peek}
           note={vocabNoteFor(peek.phrase, article)}
           wordCard={wordCard}
+          onImportPhrase={(phrase, sentence, paragraphIndex) =>
+            onImportPhrase?.(phrase, sentence, paragraphIndex)
+          }
           onClose={() => setPeek(null)}
         />
       ) : null}
@@ -221,7 +237,12 @@ export function ReadingBookView({
 
 type WordProps = {
   onSelectWord: (word: string, sentence: ReadingSentence, paragraphIndex: number) => void
-  onPeek: (phrase: string, anchor: DOMRect) => void
+  onPeek: (
+    phrase: string,
+    anchor: DOMRect,
+    sentence: ReadingSentence,
+    paragraphIndex: number,
+  ) => void
   selectedWord: string
   textStyle: React.CSSProperties
   annotation: ReaderAnnotation
@@ -357,7 +378,12 @@ function SentenceWords({
                 onClick={(event) => {
                   onSelectWord(segment.text, sentence, paragraphIndex)
                   event.stopPropagation()
-                  onPeek(segment.text, event.currentTarget.getBoundingClientRect())
+                  onPeek(
+                    segment.text,
+                    event.currentTarget.getBoundingClientRect(),
+                    sentence,
+                    paragraphIndex,
+                  )
                 }}
               >
                 {segment.text}
@@ -429,27 +455,27 @@ function PeekedWordCard({
   peek,
   note,
   wordCard,
+  onImportPhrase,
   onClose,
 }: {
   peek: PeekState
   note?: string
   wordCard?: WordCardSpeech
+  onImportPhrase: (phrase: string, sentence: ReadingSentence, paragraphIndex: number) => void
   onClose: () => void
 }) {
   if (!wordCard) {
     return null
   }
-  const { phrase, anchor } = peek
+  const { phrase, anchor, sentence, paragraphIndex } = peek
   return (
     <ReadingWordCard
       phrase={phrase}
       note={note}
       source={anchor ? "阅读语篇正文" : ""}
       anchor={anchor}
-      starred={wordCard.isStarred(phrase)}
-      onToggleStar={(starred) => wordCard.onToggleStar(phrase, starred)}
-      onEdit={() => {
-        wordCard.onEdit(phrase)
+      onImport={() => {
+        onImportPhrase(phrase, sentence, paragraphIndex)
         onClose()
       }}
       onClose={onClose}

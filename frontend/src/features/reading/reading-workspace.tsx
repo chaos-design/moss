@@ -7,14 +7,15 @@ import { Button } from "@/components/ui/button"
 import { ReaderToolbar } from "@/features/reading/reader-toolbar"
 import { ReadingAnalysisPanel } from "@/features/reading/reading-analysis-panel"
 import { ReadingBookView } from "@/features/reading/reading-book-view"
-import { isReadingWordStarred, type WordCardSpeech } from "@/features/reading/reading-word-card"
+import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-import"
+import type { WordCardSpeech } from "@/features/reading/reading-word-card"
 import { useReadingArticles } from "@/features/reading/use-reading-articles"
 import { useReadingPrefs } from "@/features/reading/use-reading-prefs"
 import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { useLocalTts } from "@/features/speech/use-local-tts"
 import { lookupReaderDictionary } from "@/lib/reader-dictionary"
-import { normalizeReadingPhrase } from "@/lib/reading-page"
+import { buildReadingSelection } from "@/lib/reading-selection"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
 
 const panelTabs: Array<{ value: ReadingPanelTab; label: string }> = [
@@ -34,6 +35,12 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const [selectedWord, setSelectedWord] = useState("")
   const [selectedSentence, setSelectedSentence] = useState<ReadingSentence | null>(null)
   const [selectedParagraphIndex, setSelectedParagraphIndex] = useState(0)
+  // 词组浮窗的快速导入：独立于面板的 importPhrase，来源句/段落随导入带入。
+  const [cardImport, setCardImport] = useState<{
+    phrase: string
+    sentence: ReadingSentence
+    paragraphIndex: number
+  } | null>(null)
   const { speak, stop, playbackState } = useLocalTts()
 
   if (!progress) {
@@ -59,7 +66,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     )
   }
 
-  const currentProgress = progress
   const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
 
   function selectWord(word: string, fromSentence: ReadingSentence, paragraphIndex: number) {
@@ -72,23 +78,14 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     mark(`${article?.category ?? "通用"}:${word.toLocaleLowerCase()}`)
   }
 
-  // 词组浮窗能力：收藏落到词注 starred（本机 + 云端），编辑跳面板词注表单，
-  // 语音走本机 TTS 通道（朗读例句或词本身；服务不可用则静默降级）。
+  // 词组浮窗能力：快速导入表达库（来源句随导入带入），语音走本机 TTS 通道
+  // （朗读例句或词本身；服务不可用则静默降级）。
   const wordCard: WordCardSpeech = {
-    isStarred: (phrase) => isReadingWordStarred(wordNotes.notes, phrase),
-    onToggleStar: (phrase, starred) => {
-      const key = normalizeReadingPhrase(phrase)
-      const note =
-        wordNotes.notes.find((item) => item.normalizedPhrase === key) ??
-        wordNotes.ensureNote(phrase, {
-          paragraphIndex: selectedParagraphIndex,
-          sentenceIndex: currentProgress.sentenceIndex,
-        })
-      wordNotes.toggleStar(note, starred)
-    },
-    onEdit: (phrase) => {
+    onImport: (phrase, sentence, paragraphIndex) => {
       setSelectedWord(phrase)
-      setPanelTab("words")
+      setSelectedSentence(sentence)
+      setSelectedParagraphIndex(paragraphIndex)
+      setCardImport({ phrase, sentence, paragraphIndex })
     },
     speak: (phrase) => {
       const entry = lookupReaderDictionary(phrase)
@@ -113,6 +110,24 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
         onPrefsChange={updatePrefs}
       />
 
+      {cardImport ? (
+        <ReadingQuickImportDialog
+          selection={buildReadingSelection({
+            phrase: cardImport.phrase,
+            articleKey: article.articleKey,
+            paragraphIndex: cardImport.paragraphIndex,
+            sentenceIndex: cardImport.sentence.index,
+            sourceSentence: cardImport.sentence,
+          })}
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) {
+              setCardImport(null)
+            }
+          }}
+        />
+      ) : null}
+
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <main className="reader-scrollbar relative min-h-[52svh] min-w-0 flex-1 overflow-y-auto lg:min-h-0">
           <ReadingBookView
@@ -130,6 +145,9 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             pairedLayout={prefs.pairedLayout}
             pageWidth={prefs.pageWidth}
             wordCard={wordCard}
+            onImportPhrase={(phrase, sentence, paragraphIndex) => {
+              wordCard.onImport(phrase, sentence, paragraphIndex)
+            }}
           />
         </main>
 

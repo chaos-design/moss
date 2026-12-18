@@ -262,7 +262,16 @@ export function ReadingAnalysisPanel({
                               setImportPhrase(item.phrase)
                               setImportOpen(true)
                             }}
-                            onGoConversation={() => router.push("/workspace/conversation")}
+                            onGoConversation={() => {
+                              const params = new URLSearchParams()
+                              params.set("custom", "1")
+                              params.set("topic", article.title)
+                              params.set("phrase", item.phrase)
+                              if (item.meaning) {
+                                params.set("meaning", item.meaning)
+                              }
+                              router.push(`/workspace/conversation?${params.toString()}`)
+                            }}
                             onGoExpressions={() => router.push("/workspace/expressions")}
                           />
                         </div>

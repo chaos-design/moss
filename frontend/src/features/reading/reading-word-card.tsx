@@ -1,28 +1,16 @@
 "use client"
 
-import {
-  CheckIcon,
-  CopyIcon,
-  HeartIcon,
-  PencilIcon,
-  Square,
-  Volume2Icon,
-  XIcon,
-} from "lucide-react"
+import { FileUpIcon, Square, Volume2Icon, XIcon } from "lucide-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { lookupReaderDictionary } from "@/lib/reader-dictionary"
-import { normalizeReadingPhrase } from "@/lib/reading-page"
+import type { ReadingSentence } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
-/** 浮窗能力注入：正文视图只传数据，动作（收藏/编辑/语音）由工作区接线。 */
+/** 浮窗能力注入：正文视图只传数据，动作（快速导入/语音）由工作区接线。 */
 export type WordCardSpeech = {
-  /** 当前词在本语篇是否已收藏。 */
-  isStarred: (phrase: string) => boolean
-  /** 收藏 / 取消收藏。 */
-  onToggleStar: (phrase: string, starred: boolean) => void
-  /** 跳到右侧词注表单编辑当前词。 */
-  onEdit: (phrase: string) => void
+  /** 从词组浮窗快速导入表达库，来源句随导入带入。 */
+  onImport: (phrase: string, sentence: ReadingSentence, paragraphIndex: number) => void
   /** 朗读当前词（例句或词本身）。 */
   speak: (phrase: string) => void
   /** 停止朗读。 */
@@ -34,16 +22,14 @@ export type WordCardSpeech = {
 /**
  * 词组浮窗：单一实例，fixed 定位经 portal 挂到 body（z-50），不被右侧面板 /
  * 滚动容器裁剪。位置按锚点词自适应——上方空间不足时翻转到下方，左右夹取到
- * 视口内。四个功能：收藏（写词注 starred）、编辑（跳右侧词注表单）、复制、语音。
+ * 视口内。功能：快速导入表达库（来源句随导入带入）、语音、关闭。
  */
 export function ReadingWordCard({
   phrase,
   note,
   source,
   anchor,
-  starred,
-  onToggleStar,
-  onEdit,
+  onImport,
   onClose,
   speak,
   stopSpeaking,
@@ -54,16 +40,14 @@ export function ReadingWordCard({
   source: string
   /** 锚点词按钮的视口 rect（点击时快照）。 */
   anchor: DOMRect
-  starred: boolean
-  onToggleStar: (starred: boolean) => void
-  onEdit: () => void
+  /** 快速导入表达库：来源句与段落随导入带入。 */
+  onImport: () => void
   onClose: () => void
   speak: () => void
   stopSpeaking: () => void
   speaking: boolean
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
-  const [copied, setCopied] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
 
   // 按锚点位置自适应：上方放不下就翻到下方；左右夹取到视口内。
@@ -100,15 +84,6 @@ export function ReadingWordCard({
   const entry = lookupReaderDictionary(phrase)
   const senses = entry?.senses ?? (note ? [{ pos: "词", meaning: note }] : [])
 
-  function copy() {
-    if (copied) {
-      return
-    }
-    void navigator.clipboard?.writeText(phrase).catch(() => undefined)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1200)
-  }
-
   return createPortal(
     <div
       ref={cardRef}
@@ -127,23 +102,20 @@ export function ReadingWordCard({
         <span className="min-w-0 flex-1 truncate text-base font-semibold text-[var(--reader-text)]">
           {phrase}
         </span>
-        <CardActionButton
-          ariaLabel={starred ? "取消收藏" : "收藏"}
-          pressed={starred}
-          active={starred}
-          onClick={() => onToggleStar(!starred)}
-        >
-          <HeartIcon
-            className={cn(
-              "size-4",
-              starred && "fill-[var(--reader-red)] text-[var(--reader-red)]",
-            )}
-          />
-        </CardActionButton>
-        <CardActionButton ariaLabel="编辑笔记" onClick={onEdit}>
-          <PencilIcon className="size-3.5 text-[var(--reader-muted)]" />
+        <CardActionButton ariaLabel="关闭" onClick={onClose}>
+          <XIcon className="size-3.5 text-[var(--reader-muted)]" />
         </CardActionButton>
       </div>
+
+      <button
+        type="button"
+        onClick={onImport}
+        className="inline-flex h-7 items-center justify-center rounded-md px-2.5 text-[11px] font-medium text-white"
+        style={{ background: "var(--reader-accent)" }}
+      >
+        <FileUpIcon className="mr-1 size-3.5" />
+        快速导入
+      </button>
 
       <div className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
         <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 py-px font-sans">us</span>
@@ -177,17 +149,6 @@ export function ReadingWordCard({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between border-t border-[var(--reader-border)] pt-1.5 font-sans text-[10px] text-[var(--reader-muted)]">
-        <span>例句 {entry?.example ? 1 : 0}</span>
-        <span className="inline-flex items-center gap-1">
-          <CardActionButton ariaLabel={copied ? "已复制" : "复制"} onClick={copy}>
-            {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-          </CardActionButton>
-          <CardActionButton ariaLabel="关闭" onClick={onClose}>
-            <XIcon className="size-3.5 text-[var(--reader-muted)]" />
-          </CardActionButton>
-        </span>
-      </div>
       <span className="sr-only">来源：{source}</span>
     </div>,
     document.body,
@@ -224,13 +185,4 @@ function CardActionButton({
       {children}
     </button>
   )
-}
-
-/** 供浮窗与面板共享的收藏判断：按规范化词在本语篇词注里查 starred。 */
-export function isReadingWordStarred(
-  notes: readonly { normalizedPhrase: string; starred?: boolean }[],
-  phrase: string,
-) {
-  const key = normalizeReadingPhrase(phrase)
-  return notes.some((item) => item.normalizedPhrase === key && item.starred)
 }

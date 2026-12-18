@@ -145,7 +145,7 @@ function ReaderSettingsPopover({
       >
         <PopoverTitle title="设置" />
         <p className="mt-3 text-[10px] font-medium">右侧注释</p>
-        <p className="text-[10px] text-[var(--reader-muted)]">在右侧栏显示注释</p>
+        <p className="text-[10px] text-[var(--reader-muted)]">选择生词在正文里的标注方式</p>
         <div className="mt-1 flex flex-col gap-0.5">
           <AnnotationOption
             value="highlight"
@@ -191,8 +191,9 @@ function AnnotationOption({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={() => onSelect(value)}
-      className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left"
+      className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left"
       style={{ background: active ? "var(--reader-surface-2)" : "transparent" }}
     >
       <span
@@ -208,14 +209,6 @@ function AnnotationOption({
         <span className="block text-[10px] text-[var(--reader-muted)]">{desc}</span>
       </span>
     </button>
-  )
-}
-
-function ChevronRight() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-      <path d="m4 2 3 3-3 3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
   )
 }
 
@@ -309,16 +302,6 @@ function ReaderStylePopover({
             onPrefsChange({ lineHeight: Math.min(3, +(prefs.lineHeight + 0.1).toFixed(1)) })
           }
         />
-        <button
-          type="button"
-          className="flex w-full items-center justify-between py-1.5 text-[11px]"
-        >
-          字体
-          <span className="inline-flex items-center gap-0.5 font-serif text-[var(--reader-muted)]">
-            {prefs.fontFamily.split(",")[0]}
-            <ChevronRight />
-          </span>
-        </button>
         <div className="flex items-center justify-between py-1.5 text-[11px]">
           <span>粗体</span>
           <Switch

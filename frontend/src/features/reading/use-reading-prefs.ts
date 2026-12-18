@@ -28,7 +28,7 @@ export type ReadingPrefs = {
 const storageKey = "moss:reading-prefs:v1"
 
 export const defaultReadingPrefs: ReadingPrefs = {
-  fontSize: 20,
+  fontSize: 18,
   lineHeight: 2,
   fontFamily: "Georgia",
   bold: false,

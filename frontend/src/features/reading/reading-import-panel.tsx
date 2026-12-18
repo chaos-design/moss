@@ -251,68 +251,109 @@ export function ReadingImportPanel({
             ) : null}
           </TabsContent>
 
-          <TabsContent value="ai" className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
+          <TabsContent value="ai" className="mt-4 flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium" htmlFor="reading-ai-topic">
+                ① 输入主题
+              </label>
               <Input
-                placeholder="主题，例如：在咖啡店点单"
+                id="reading-ai-topic"
+                placeholder="例如：在咖啡店点单 / 向邻居借东西 / 医院挂号"
                 value={topic}
                 onChange={(event) => setTopic(event.target.value)}
               />
             </div>
-            <Select
-              value={level}
-              onValueChange={(value) => setLevel(value ?? "B1")}
-              items={levels.map((value) => ({ value, label: value }))}
-            >
-              <SelectTrigger aria-label="选择等级">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {levels.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {value}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <Select
-              value={category}
-              onValueChange={(value) => setCategory(value ?? "生活")}
-              items={categories.map((value) => ({ value, label: value }))}
-            >
-              <SelectTrigger aria-label="选择场景">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {categories.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {value}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <div className="sm:col-span-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void handleGenerate()}
-                disabled={busy}
-              >
-                {busy ? (
-                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-                ) : (
-                  <SparklesIcon data-icon="inline-start" />
-                )}
-                生成语篇
-              </Button>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium" htmlFor="reading-ai-level">
+                  ② 难度
+                </label>
+                <Select
+                  value={level}
+                  onValueChange={(value) => setLevel(value ?? "B1")}
+                  items={levels.map((value) => ({ value, label: value }))}
+                >
+                  <SelectTrigger id="reading-ai-level" aria-label="选择等级">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {levels.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium" htmlFor="reading-ai-category">
+                  场景
+                </label>
+                <Select
+                  value={category}
+                  onValueChange={(value) => setCategory(value ?? "生活")}
+                  items={categories.map((value) => ({ value, label: value }))}
+                >
+                  <SelectTrigger id="reading-ai-category" aria-label="选择场景">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {categories.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
+
+            <Button
+              type="button"
+              onClick={() => void handleGenerate()}
+              disabled={busy || !topic.trim()}
+            >
+              {busy ? (
+                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <SparklesIcon data-icon="inline-start" />
+              )}
+              {busy ? "正在生成语篇（约 10–30 秒）" : "③ 生成并预览语篇"}
+            </Button>
+
+            {busy ? (
+              <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 px-3 py-4 text-xs text-muted-foreground">
+                <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
+                正在按「{topic.trim()}」生成 {level} 难度语篇，生成后会自动展开预览。
+              </div>
+            ) : null}
+
             {generated ? (
-              <div className="sm:col-span-2">
-                <Preview article={generated} />
+              <div className="flex flex-col gap-2 rounded-lg border p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium">{generated.title}</p>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
+                    已生成
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {generated.cefrLevel} · {generated.category} · {generated.paragraphs.length}{" "}
+                  段 · 约 {generated.estimatedMinutes} 分钟读
+                </p>
+                <blockquote className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/40 px-3 py-2 font-serif text-xs leading-5">
+                  {generated.paragraphs
+                    .slice(0, 2)
+                    .map((paragraph) => paragraph.sentences.map((s) => s.english).join(" "))
+                    .join("\n\n")}
+                </blockquote>
+                <p className="text-[11px] text-muted-foreground">
+                  不满意可以换个主题重新生成；满意就直接点下方「确认导入」。
+                </p>
               </div>
             ) : null}
           </TabsContent>

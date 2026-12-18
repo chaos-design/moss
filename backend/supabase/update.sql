@@ -198,6 +198,7 @@ create table if not exists public.rate_limit_buckets (
       'conversation-generate',
       'conversation-sync',
       'expression-library',
+      'reading',
       'memory-document',
       'rls-validation',
       'translation'
@@ -219,6 +220,7 @@ alter table public.rate_limit_buckets
       'conversation-generate',
       'conversation-sync',
       'expression-library',
+      'reading',
       'memory-document',
       'rls-validation',
       'translation'
