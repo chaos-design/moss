@@ -140,7 +140,7 @@ function ReaderSettingsPopover({
         align="center"
         alignOffset={-60}
         sideOffset={8}
-        className="reader-root reader-scrollbar w-[186px] gap-0 rounded-lg p-3 text-[var(--reader-text)]"
+        className="reader-root reader-scrollbar w-[210px] gap-0 rounded-lg p-3 text-[var(--reader-text)]"
         style={{ background: "var(--reader-surface)", borderColor: "var(--reader-border)" }}
       >
         <PopoverTitle title="设置" />
@@ -168,6 +168,35 @@ function ReaderSettingsPopover({
             desc="用颜色下划线显示生词"
             onSelect={(value) => onPrefsChange({ annotation: value })}
           />
+        </div>
+        <p className="mt-3 text-[10px] font-medium">正文标记</p>
+        <div className="mt-1 flex flex-col gap-1.5 text-[10px] text-[var(--reader-muted)]">
+          <span className="flex items-center gap-2">
+            <span
+              className="inline-block h-3 w-5 rounded-sm"
+              style={{ background: "var(--reader-highlight)" }}
+            />
+            地道词组（点击查看）
+          </span>
+          <span className="flex items-center gap-2">
+            <span
+              className="inline-block h-3 w-5 rounded-sm"
+              style={{
+                background: "color-mix(in srgb, var(--reader-green) 22%, transparent)",
+              }}
+            />
+            生词（点击查看释义）
+          </span>
+          <span className="flex items-center gap-2">
+            <span
+              className="inline-block h-3 w-5 rounded-sm border"
+              style={{
+                borderColor: "var(--reader-red)",
+                background: "var(--reader-selected)",
+              }}
+            />
+            当前选中
+          </span>
         </div>
       </PopoverContent>
     </Popover>

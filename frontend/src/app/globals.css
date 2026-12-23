@@ -227,8 +227,10 @@
   --reader-accent-soft: color-mix(in srgb, var(--primary) 16%, transparent);
   --reader-green: var(--chart-2);
   --reader-wavy: var(--chart-3);
-  --reader-highlight: color-mix(in srgb, var(--chart-3) 20%, transparent);
-  --reader-selected: color-mix(in srgb, var(--chart-3) 32%, transparent);
+  --reader-highlight: color-mix(in srgb, var(--chart-3) 28%, transparent);
+  --reader-highlight-strong: color-mix(in srgb, var(--chart-3) 46%, transparent);
+  --reader-vocab-underline: color-mix(in srgb, var(--chart-2) 65%, transparent);
+  --reader-selected: color-mix(in srgb, var(--chart-3) 40%, transparent);
   --reader-red: var(--destructive);
   background: var(--reader-bg);
   color: var(--reader-text);

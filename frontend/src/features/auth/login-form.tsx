@@ -340,10 +340,6 @@ export function LoginForm({
         </FieldGroup>
       </form>
 
-      <p className="mt-6 text-xs leading-5 text-muted-foreground">
-        未勾选同意条款时点击登录或注册，会先弹出确认窗口。本地演示模式需要由项目配置显式启用。
-      </p>
-
       <AlertDialog
         open={pendingAuth !== null}
         onOpenChange={(open) => {

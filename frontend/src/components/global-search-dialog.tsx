@@ -115,7 +115,11 @@ export function GlobalSearchDialog() {
 
   useEffect(() => {
     function handleShortcut(event: globalThis.KeyboardEvent) {
-      if (!event.key || event.key.toLocaleLowerCase() !== "k" || (!event.metaKey && !event.ctrlKey)) {
+      if (
+        !event.key ||
+        event.key.toLocaleLowerCase() !== "k" ||
+        (!event.metaKey && !event.ctrlKey)
+      ) {
         return
       }
       event.preventDefault()

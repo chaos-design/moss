@@ -365,8 +365,9 @@ function SentenceWords({
                 type="button"
                 data-reader-word=""
                 className={cn(
-                  "group relative inline max-w-full whitespace-normal break-words rounded-sm px-0.5",
-                  phraseHighlight && "bg-[var(--reader-highlight)] text-[var(--reader-text)]",
+                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded-sm px-0.5 transition-colors hover:bg-[var(--reader-highlight-strong)]",
+                  phraseHighlight &&
+                    "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
                 )}
                 style={
                   selectedWord.toLowerCase() === segment.text.toLowerCase()
@@ -409,17 +410,18 @@ function SentenceWords({
                   : undefined
                 const vocabClass = isVocab
                   ? annotation === "highlight"
-                    ? "bg-[var(--reader-highlight)] text-[var(--reader-green)]"
+                    ? "text-[var(--reader-green)] decoration-[var(--reader-vocab-underline)] underline decoration-1 underline-offset-2 hover:bg-[var(--reader-highlight)]"
                     : annotation === "underline"
-                      ? "text-[var(--reader-green)]"
-                      : undefined
+                      ? "text-[var(--reader-green)] hover:bg-[var(--reader-highlight)]"
+                      : "decoration-[var(--reader-vocab-underline)] underline decoration-dotted decoration-1 underline-offset-2 hover:bg-[var(--reader-highlight)]"
                   : undefined
                 return (
                   <button
                     key={`w-${segmentIndex}-${wordIndex}`}
                     type="button"
                     className={cn(
-                      "group relative rounded-sm px-px",
+                      "group relative rounded-sm px-px transition-colors",
+                      isVocab && "cursor-pointer",
                       vocabClass,
                       isSelected &&
                         "rounded border border-[var(--reader-red)] bg-[var(--reader-selected)] px-0.5",

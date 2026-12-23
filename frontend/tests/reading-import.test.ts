@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { readingArticles } from "../src/lib/reading-articles"
 import {
   createDemoGeneratedArticle,
   createReadingGenerationMessages,
@@ -131,6 +132,7 @@ describe("reading generation", () => {
       category: "生活",
     })
     expect(article.paragraphs.length).toBeGreaterThan(0)
-    expect(article.source).toBe("imported")
+    expect(article.source).toBe("builtin")
+    expect(readingArticles.some((entry) => entry.articleKey === article.articleKey)).toBe(true)
   })
 })

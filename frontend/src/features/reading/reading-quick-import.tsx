@@ -1,10 +1,9 @@
 "use client"
 
-import { LoaderCircleIcon, SaveIcon, SparklesIcon } from "lucide-react"
+import { LoaderCircleIcon, PlusIcon, SaveIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth-provider"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -14,10 +13,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { requestGeneratedExpressions } from "@/features/expressions/expression-generation-client"
-import { getLocalOnlySuffix } from "@/lib/auth-status"
+import type { SceneCategory } from "@/lib/demo-data"
 import {
   getLastExpressionStorageScope,
   saveCloudExpressionItems,
@@ -25,8 +33,13 @@ import {
 } from "@/lib/expression-library-client"
 import {
   createImportedExpressionItem,
+  type ExpressionExample,
   type ExpressionGeneratedItem,
+  type ExpressionKind,
+  expressionKindLabels,
+  expressionSceneCategories,
 } from "@/lib/expression-library-schema"
+import type { IdiomaticExpressionContext } from "@/lib/idiomatic-expressions"
 import type { ReadingSelection } from "@/lib/reading-types"
 
 /**
@@ -51,7 +64,6 @@ export function ReadingQuickImportDialog({
   onStored?: () => void
 }) {
   const { status, requireSignIn } = useAuth()
-  const localOnlySuffix = getLocalOnlySuffix(status)
   const [draft, setDraft] = useState<ExpressionGeneratedItem | null>(null)
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -123,6 +135,38 @@ export function ReadingQuickImportDialog({
     next: ExpressionGeneratedItem[K],
   ) => setDraft((current) => (current ? { ...current, [key]: next } : current))
 
+  const contextOptions: Array<{ label: string; value: IdiomaticExpressionContext }> = [
+    { label: "日常", value: "日常" },
+    { label: "职场", value: "职场" },
+    { label: "通用", value: "通用" },
+  ]
+  const kindOptions = Object.entries(expressionKindLabels).map(([value, label]) => ({
+    label,
+    value: value as ExpressionKind,
+  }))
+
+  function updateExample(index: number, patch: Partial<ExpressionExample>) {
+    if (!value?.examples) {
+      return
+    }
+    const next = value.examples.map((entry, i) =>
+      i === index ? { ...entry, ...patch } : entry,
+    )
+    setField("examples", next)
+  }
+  function addExample() {
+    setField("examples", [...(value?.examples ?? []), { text: "", translation: "" }])
+  }
+  function removeExample(index: number) {
+    if (!value?.examples) {
+      return
+    }
+    setField(
+      "examples",
+      value.examples.filter((_, i) => i !== index),
+    )
+  }
+
   return (
     <Dialog
       open={open}
@@ -136,27 +180,17 @@ export function ReadingQuickImportDialog({
         }
       }}
     >
-      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(640px,calc(100svh-2rem))] overflow-hidden p-0 sm:max-w-md">
-        <DialogHeader className="px-4 pt-4">
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(820px,calc(100svh-2rem))] overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>把「{phrase}」导入表达库</DialogTitle>
           <DialogDescription>
-            用 AI 生成候选字段并预填，你只需确认；来源语篇与原句自动带入。
-            {localOnlySuffix ? ` ${localOnlySuffix}` : ""}
+            确认下方字段后导入，作为长期记忆保存。来源语篇与原句已自动带入。
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-4">
+        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-6 py-5">
           {!value ? (
             <div className="flex flex-col gap-4">
-              <Alert>
-                <SparklesIcon />
-                <AlertTitle>用 AI 补全导入字段</AlertTitle>
-                <AlertDescription>
-                  根据划选表达补齐含义、语义推导与例句；来源语篇与原句自动带入，确认后写入表达库。
-                  {localOnlySuffix ? ` ${localOnlySuffix}` : ""}
-                </AlertDescription>
-              </Alert>
-
               <Field>
                 <FieldLabel>划选表达</FieldLabel>
                 <div className="flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
@@ -193,32 +227,217 @@ export function ReadingQuickImportDialog({
           ) : null}
 
           {value ? (
-            <div className="flex flex-col gap-3">
-              <Field>
-                <FieldLabel>含义</FieldLabel>
-                <Textarea
-                  rows={2}
-                  value={value.meaning ?? ""}
-                  onChange={(event) => setField("meaning", event.target.value)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>为什么这样表达</FieldLabel>
-                <Textarea
-                  rows={2}
-                  value={value.why ?? ""}
-                  onChange={(event) => setField("why", event.target.value)}
-                />
-                <FieldDescription>保存后作为长期记忆的语义推导。</FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel>例句</FieldLabel>
-                <Textarea
-                  rows={2}
-                  value={value.example ?? ""}
-                  onChange={(event) => setField("example", event.target.value)}
-                />
-              </Field>
+            <div className="flex flex-col gap-5">
+              {/* 分类：三个下拉单行并排，语境与类型一眼可辨 */}
+              <section className="flex flex-col gap-2">
+                <p className="text-xs font-semibold text-foreground">分类</p>
+                <FieldGroup className="grid gap-3 sm:grid-cols-3">
+                  <Field>
+                    <FieldLabel>场景分类</FieldLabel>
+                    <Select
+                      items={expressionSceneCategories}
+                      value={value.sceneCategory}
+                      onValueChange={(next) =>
+                        next && setField("sceneCategory", next as SceneCategory)
+                      }
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {expressionSceneCategories.map((category) => (
+                            <SelectItem key={category.value} value={category.value}>
+                              {category.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field>
+                    <FieldLabel>使用语境</FieldLabel>
+                    <Select
+                      items={contextOptions}
+                      value={value.context}
+                      onValueChange={(next) =>
+                        next && setField("context", next as IdiomaticExpressionContext)
+                      }
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {contextOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field>
+                    <FieldLabel>表达类型</FieldLabel>
+                    <Select
+                      items={kindOptions}
+                      value={value.kind}
+                      onValueChange={(next) => next && setField("kind", next as ExpressionKind)}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {kindOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </FieldGroup>
+              </section>
+
+              {/* 语义：含义与推导并排，推导说明作为注脚 */}
+              <section className="flex flex-col gap-2">
+                <p className="text-xs font-semibold text-foreground">语义</p>
+                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>含义</FieldLabel>
+                    <Textarea
+                      rows={3}
+                      value={value.meaning ?? ""}
+                      onChange={(event) => setField("meaning", event.target.value)}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>为什么这样表达</FieldLabel>
+                    <Textarea
+                      rows={3}
+                      value={value.why ?? ""}
+                      onChange={(event) => setField("why", event.target.value)}
+                    />
+                    <FieldDescription>保存后作为长期记忆的语义推导。</FieldDescription>
+                  </Field>
+                </FieldGroup>
+              </section>
+
+              {/* 例句：主例句与译文并排 */}
+              <section className="flex flex-col gap-2">
+                <p className="text-xs font-semibold text-foreground">例句</p>
+                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>英文例句</FieldLabel>
+                    <Textarea
+                      rows={2}
+                      value={value.example ?? ""}
+                      onChange={(event) => setField("example", event.target.value)}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>例句译文</FieldLabel>
+                    <Textarea
+                      rows={2}
+                      value={value.exampleTranslation ?? ""}
+                      placeholder="可选：填写后词库会为例句提供译文展开"
+                      onChange={(event) => setField("exampleTranslation", event.target.value)}
+                    />
+                  </Field>
+                </FieldGroup>
+              </section>
+
+              {/* 用法与记忆：可选补充并排 */}
+              <section className="flex flex-col gap-2">
+                <p className="text-xs font-semibold text-foreground">用法与记忆</p>
+                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>用法</FieldLabel>
+                    <Textarea
+                      rows={2}
+                      value={value.usage ?? ""}
+                      placeholder="可选：句法位置、常见搭配与语域"
+                      onChange={(event) => setField("usage", event.target.value)}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>记忆提示</FieldLabel>
+                    <Textarea
+                      rows={2}
+                      value={value.memoryTip ?? ""}
+                      placeholder="可选：画面、对比或易错点"
+                      onChange={(event) => setField("memoryTip", event.target.value)}
+                    />
+                  </Field>
+                </FieldGroup>
+              </section>
+
+              {/* 来源：整行，带自动带入说明 */}
+              <section className="flex flex-col gap-2">
+                <p className="text-xs font-semibold text-foreground">来源</p>
+                <Field>
+                  <FieldLabel>来源说明</FieldLabel>
+                  <Textarea
+                    rows={2}
+                    value={value.origin ?? ""}
+                    onChange={(event) => setField("origin", event.target.value)}
+                  />
+                  <FieldDescription>
+                    来源语篇与原句已自动带入，可继续补充词源。
+                  </FieldDescription>
+                </Field>
+              </section>
+
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-foreground">拓展例句</p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={(value.examples?.length ?? 0) >= 4}
+                    onClick={addExample}
+                  >
+                    <PlusIcon data-icon="inline-start" />
+                    添加
+                  </Button>
+                </div>
+                {(value.examples ?? []).map((entry, index) => (
+                  <div
+                    key={index}
+                    className="grid min-w-0 gap-2 rounded-lg border bg-muted/30 p-2 sm:grid-cols-[1fr_auto]"
+                  >
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <Input
+                        aria-label={`拓展例句 ${index + 1}`}
+                        placeholder="英文例句"
+                        value={entry.text}
+                        onChange={(event) => updateExample(index, { text: event.target.value })}
+                      />
+                      <Input
+                        aria-label={`拓展例句 ${index + 1} 译文`}
+                        placeholder="中文译文（可选）"
+                        value={entry.translation ?? ""}
+                        onChange={(event) =>
+                          updateExample(index, { translation: event.target.value })
+                        }
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`删除拓展例句 ${index + 1}`}
+                      onClick={() => removeExample(index)}
+                    >
+                      <XIcon />
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
         </div>

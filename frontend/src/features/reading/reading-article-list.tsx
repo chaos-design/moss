@@ -290,7 +290,7 @@ function ArticleCard({
         </div>
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
-            <ClockIcon aria-hidden="true" />
+            <ClockIcon className="size-2.5" aria-hidden="true" />
             {article.estimatedMinutes} 分钟
           </span>
           <span>{article.paragraphs.length} 段</span>

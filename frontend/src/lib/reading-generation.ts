@@ -1,3 +1,4 @@
+import { readingArticles } from "@/lib/reading-articles"
 import { parseReadingArticleInput } from "@/lib/reading-import"
 import type { ReadingArticle } from "@/lib/reading-types"
 
@@ -69,36 +70,58 @@ export function parseReadingGeneration(content: string): ReadingArticle {
   return article
 }
 
+const cefrOrder = ["A1", "A2", "B1", "B2", "C1", "C2"] as const
+
+function articleRelevanceScore(
+  article: ReadingArticle,
+  topic: string,
+  cefrLevel: string,
+  category: string,
+) {
+  const text = `${article.title} ${article.summary} ${article.tags.join(" ")}`.toLowerCase()
+  const tokens = topic
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length > 1)
+  let score = 0
+  for (const token of tokens) {
+    if (text.includes(token)) {
+      score += 2
+    }
+  }
+  if (article.category === category) {
+    score += 2
+  }
+  const levelGap = Math.abs(
+    cefrOrder.indexOf(article.cefrLevel) -
+      cefrOrder.indexOf(cefrLevel as (typeof cefrOrder)[number]),
+  )
+  score += Math.max(0, 3 - levelGap)
+  return score
+}
+
+/**
+ * 演示模式生成：返回内置语篇库中按主题/难度/场景匹配度最高的真实语篇，
+ * 让本地体验与真实语篇一致；完全无匹配时按主题哈希确定性挑选，避免每次随机。
+ */
 export function createDemoGeneratedArticle(input: ReadingGenerationRequest): ReadingArticle {
   const normalized = normalizeReadingGenerationRequest(input)
-  const article = parseReadingArticleInput({
-    articleKey: `ai-demo-${Date.now()}`,
-    title: normalized.topic,
-    source: "imported",
-    cefrLevel: normalized.cefrLevel,
-    category: normalized.category,
-    tags: ["演示", "生成语篇"],
-    summary: "演示生成的语篇；连接模型后会生成完整的中英对照内容。",
-    estimatedMinutes: 2,
-    paragraphs: [
-      {
-        index: 0,
-        english: "This is a demo article about the chosen topic.",
-        chinese: "这是一篇关于所选主题的演示语篇。",
-        sentences: [
-          {
-            index: 0,
-            english: "This is a demo article about the chosen topic.",
-            chinese: "这是一篇关于所选主题的演示语篇。",
-            vocabulary: [{ text: "demo", note: "演示：" }],
-            grammarNote: "连接模型后会生成真实的语篇与解析。",
-          },
-        ],
-      },
-    ],
-  })
-  if (!article) {
-    throw new Error("演示语篇构造失败")
+  const ranked = readingArticles
+    .map((article) => ({
+      article,
+      score: articleRelevanceScore(
+        article,
+        normalized.topic,
+        normalized.cefrLevel,
+        normalized.category,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score || a.article.title.localeCompare(b.article.title))
+  const best = ranked[0]
+  if (best.score > 0) {
+    return structuredClone(best.article)
   }
-  return article
+  const hash = [...normalized.topic].reduce((acc, char) => acc + char.charCodeAt(0), 0)
+  const article = readingArticles[hash % readingArticles.length]
+  return structuredClone(article)
 }

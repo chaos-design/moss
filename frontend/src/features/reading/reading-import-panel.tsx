@@ -55,10 +55,10 @@ export function ReadingImportPanel({
   const [fileName, setFileName] = useState("")
   const [jsonContent, setJsonContent] = useState("")
   const [topic, setTopic] = useState("")
+  const [aiInput, setAiInput] = useState<"url" | "topic">("topic")
+  const [aiUrl, setAiUrl] = useState("")
   const [level, setLevel] = useState("B1")
   const [category, setCategory] = useState("生活")
-  const [sourceLabel, setSourceLabel] = useState("")
-  const [sourceUrl, setSourceUrl] = useState("")
   const [generated, setGenerated] = useState<ReadingArticle | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -79,18 +79,7 @@ export function ReadingImportPanel({
           ? [generated]
           : []
 
-  const effectiveArticles = useMemo<ReadingArticle[]>(() => {
-    const hasSource = sourceLabel.trim().length > 0 || sourceUrl.trim().length > 0
-    if (!hasSource) {
-      return pendingArticles
-    }
-    return pendingArticles.map((article) => ({
-      ...article,
-      source: "external" as const,
-      ...(sourceLabel.trim() ? { sourceLabel: sourceLabel.trim() } : {}),
-      ...(sourceUrl.trim() ? { sourceUrl: sourceUrl.trim() } : {}),
-    }))
-  }, [pendingArticles, sourceLabel, sourceUrl])
+  const effectiveArticles = pendingArticles
 
   function reset() {
     setMode("file")
@@ -98,10 +87,10 @@ export function ReadingImportPanel({
     setFileName("")
     setJsonContent("")
     setTopic("")
+    setAiInput("topic")
+    setAiUrl("")
     setLevel("B1")
     setCategory("生活")
-    setSourceLabel("")
-    setSourceUrl("")
     setGenerated(null)
     setError("")
   }
@@ -146,14 +135,35 @@ export function ReadingImportPanel({
   }
 
   async function handleGenerate() {
-    if (!topic.trim()) {
+    if (aiInput === "url") {
+      if (!aiUrl.trim()) {
+        setError("请先粘贴文章链接。")
+        return
+      }
+    } else if (!topic.trim()) {
       setError("请先输入语篇主题。")
       return
     }
     setBusy(true)
     setError("")
     try {
-      setGenerated(await requestGeneratedReadingArticle({ topic, cefrLevel: level, category }))
+      const article = await requestGeneratedReadingArticle({
+        topic: (aiInput === "url" ? aiUrl.trim() : topic).slice(0, 120),
+        cefrLevel: level,
+        category,
+      })
+      setGenerated(
+        aiInput === "url"
+          ? {
+              ...article,
+              source: "external" as const,
+              sourceUrl: aiUrl.trim(),
+              ...(aiUrl.match(/^https?:\/\/[^/]+/)?.[0]
+                ? { sourceLabel: new URL(aiUrl.trim()).hostname.replace(/^www\./, "") }
+                : {}),
+            }
+          : article,
+      )
     } catch (err) {
       setGenerated(null)
       setError(err instanceof Error ? err.message : "语篇生成失败，请稍后重试。")
@@ -252,29 +262,68 @@ export function ReadingImportPanel({
           </TabsContent>
 
           <TabsContent value="ai" className="mt-4 flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-medium" htmlFor="reading-ai-topic">
-                ① 输入主题
-              </label>
-              <Input
-                id="reading-ai-topic"
-                placeholder="例如：在咖啡店点单 / 向邻居借东西 / 医院挂号"
-                value={topic}
-                onChange={(event) => setTopic(event.target.value)}
-              />
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant={aiInput === "url" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setAiInput("url")}
+              >
+                粘贴链接
+              </Button>
+              <Button
+                type="button"
+                variant={aiInput === "topic" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setAiInput("topic")}
+              >
+                输入主题
+              </Button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium" htmlFor="reading-ai-level">
-                  ② 难度
+            {aiInput === "url" ? (
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium" htmlFor="reading-ai-url">
+                  文章链接
                 </label>
+                <Input
+                  id="reading-ai-url"
+                  type="url"
+                  placeholder="https://www.bbc.com/..."
+                  value={aiUrl}
+                  onChange={(event) => setAiUrl(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  将按链接主题生成语篇，并自动标记为外部来源、保留链接出处。
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium" htmlFor="reading-ai-topic">
+                  主题
+                </label>
+                <Input
+                  id="reading-ai-topic"
+                  placeholder="例如：在咖啡店点单 / 向邻居借东西 / 医院挂号"
+                  value={topic}
+                  onChange={(event) => setTopic(event.target.value)}
+                />
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-medium">难度</span>
                 <Select
                   value={level}
                   onValueChange={(value) => setLevel(value ?? "B1")}
                   items={levels.map((value) => ({ value, label: value }))}
                 >
-                  <SelectTrigger id="reading-ai-level" aria-label="选择等级">
+                  <SelectTrigger
+                    id="reading-ai-level"
+                    className="h-8 w-24"
+                    aria-label="选择等级"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -288,16 +337,18 @@ export function ReadingImportPanel({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium" htmlFor="reading-ai-category">
-                  场景
-                </label>
+              <div className="flex items-center gap-2">
+                <span className="font-medium">场景</span>
                 <Select
                   value={category}
                   onValueChange={(value) => setCategory(value ?? "生活")}
                   items={categories.map((value) => ({ value, label: value }))}
                 >
-                  <SelectTrigger id="reading-ai-category" aria-label="选择场景">
+                  <SelectTrigger
+                    id="reading-ai-category"
+                    className="h-8 w-28"
+                    aria-label="选择场景"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -316,20 +367,22 @@ export function ReadingImportPanel({
             <Button
               type="button"
               onClick={() => void handleGenerate()}
-              disabled={busy || !topic.trim()}
+              disabled={busy || (aiInput === "url" ? !aiUrl.trim() : !topic.trim())}
             >
               {busy ? (
                 <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
               ) : (
                 <SparklesIcon data-icon="inline-start" />
               )}
-              {busy ? "正在生成语篇（约 10–30 秒）" : "③ 生成并预览语篇"}
+              {busy ? "正在生成语篇（约 10–30 秒）" : "生成语篇"}
             </Button>
 
             {busy ? (
               <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 px-3 py-4 text-xs text-muted-foreground">
                 <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
-                正在按「{topic.trim()}」生成 {level} 难度语篇，生成后会自动展开预览。
+                {aiInput === "url"
+                  ? `正在按链接主题生成 ${level} 难度语篇，生成后会自动展开预览。`
+                  : `正在按「${topic.trim()}」生成 ${level} 难度语篇，生成后会自动展开预览。`}
               </div>
             ) : null}
 
@@ -358,24 +411,6 @@ export function ReadingImportPanel({
             ) : null}
           </TabsContent>
         </Tabs>
-
-        <div className="mt-4 grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
-          <p className="text-xs font-medium text-muted-foreground sm:col-span-2">
-            外部来源（可选）：填入来源名与链接，语篇将被标记为外部来源并保留出处。
-          </p>
-          <Input
-            aria-label="来源名称"
-            placeholder="来源，例如：BBC"
-            value={sourceLabel}
-            onChange={(event) => setSourceLabel(event.target.value)}
-          />
-          <Input
-            aria-label="来源链接"
-            placeholder="https://www.bbc.com/..."
-            value={sourceUrl}
-            onChange={(event) => setSourceUrl(event.target.value)}
-          />
-        </div>
 
         {error ? (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-600">

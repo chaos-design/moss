@@ -98,24 +98,19 @@ export function ReadingWordCard({
         width: "min(288px, calc(100vw - 16px))",
       }}
     >
-      <div className="flex items-start gap-1.5">
+      <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 flex-1 truncate text-base font-semibold text-[var(--reader-text)]">
           {phrase}
         </span>
-        <CardActionButton ariaLabel="关闭" onClick={onClose}>
-          <XIcon className="size-3.5 text-[var(--reader-muted)]" />
-        </CardActionButton>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <CardActionButton ariaLabel="快速导入" onClick={onImport}>
+            <FileUpIcon className="size-3.5 text-[var(--reader-muted)]" />
+          </CardActionButton>
+          <CardActionButton ariaLabel="关闭" onClick={onClose}>
+            <XIcon className="size-3.5 text-[var(--reader-muted)]" />
+          </CardActionButton>
+        </div>
       </div>
-
-      <button
-        type="button"
-        onClick={onImport}
-        className="inline-flex h-7 items-center justify-center rounded-md px-2.5 text-[11px] font-medium text-white"
-        style={{ background: "var(--reader-accent)" }}
-      >
-        <FileUpIcon className="mr-1 size-3.5" />
-        快速导入
-      </button>
 
       <div className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
         <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 py-px font-sans">us</span>

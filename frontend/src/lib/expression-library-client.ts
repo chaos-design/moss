@@ -238,6 +238,36 @@ export async function deleteCloudExpressionItem(clientId: string) {
   return true
 }
 
+/** 批量删除：clientId 逗号分隔，一次请求删除多条导入表达。 */
+export async function deleteManyCloudExpressionItems(clientIds: string[]) {
+  if (clientIds.length === 0) {
+    return true
+  }
+  const query = `clientIds=${encodeURIComponent(clientIds.join(","))}`
+  const response = await fetch(`/api/expressions?${query}`, { method: "DELETE" })
+  if (response.status === 401 || response.status === 503) {
+    return false
+  }
+  const payload = await readJson(response)
+  if (!response.ok) {
+    throw new Error(payload.error?.message || "批量删除未能同步到云端。")
+  }
+  return true
+}
+
+/** 清空当前用户名下全部导入表达。 */
+export async function clearAllCloudExpressionItems() {
+  const response = await fetch("/api/expressions?clear=true", { method: "DELETE" })
+  if (response.status === 401 || response.status === 503) {
+    return false
+  }
+  const payload = await readJson(response)
+  if (!response.ok) {
+    throw new Error(payload.error?.message || "清空操作未能同步到云端。")
+  }
+  return true
+}
+
 export function mergeImportedExpressionItems(
   localItems: readonly ExpressionLibraryItem[],
   cloudItems: readonly ExpressionLibraryItem[],
