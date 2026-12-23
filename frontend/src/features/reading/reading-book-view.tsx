@@ -131,6 +131,16 @@ export function ReadingBookView({
     pageWidth
   ]
 
+  // 当前页（双页）应渲染的段落。hooks 必须在任何早返回之前无条件调用，
+  // 否则 scroll 与非 scroll 视图切换时 hooks 数量不一致会触发渲染错误。
+  const paragraphs = useMemo(
+    () =>
+      getPageParagraphIndexes(progress.view, progress.paragraphIndex, article.paragraphs.length)
+        .map((index) => article.paragraphs[index])
+        .filter((paragraph): paragraph is ReadingParagraph => Boolean(paragraph)),
+    [article.paragraphs, progress.paragraphIndex, progress.view],
+  )
+
   if (progress.view === "scroll") {
     return (
       <>
@@ -171,13 +181,6 @@ export function ReadingBookView({
   )
   const pageCount = getPageCount(progress.view, article.paragraphs.length)
   const isPaired = progress.view === "paired"
-  const paragraphs = useMemo(
-    () =>
-      getPageParagraphIndexes(progress.view, progress.paragraphIndex, article.paragraphs.length)
-        .map((index) => article.paragraphs[index])
-        .filter((paragraph): paragraph is ReadingParagraph => Boolean(paragraph)),
-    [article.paragraphs, progress.paragraphIndex, progress.view],
-  )
 
   return (
     <>
