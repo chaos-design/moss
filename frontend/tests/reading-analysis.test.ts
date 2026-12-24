@@ -32,6 +32,7 @@ describe("reading analysis", () => {
   it("builds messages with verbatim sentences and reference translation", () => {
     const messages = createReadingAnalysisMessages(sampleInput)
     expect(messages[0].content).toContain("sentence skeleton in Chinese")
+    expect(messages[0].content).toContain("recommendations")
     expect(messages[1].content).toContain(sampleInput.sentences[0].english)
     expect(messages[1].content).toContain("参考译文")
   })
@@ -42,6 +43,9 @@ describe("reading analysis", () => {
         overview: "段落描写雨天步行。",
         structure: "让步状语从句开篇，定语从句补充。",
         grammarFocus: ["让步状语从句", "非限制性定语从句"],
+        recommendations: [
+          { text: "Although it rained", reason: "让步状语从句开篇，适合迁移到写作" },
+        ],
         sentences: [
           {
             index: 0,
@@ -55,6 +59,8 @@ describe("reading analysis", () => {
       })}\n\`\`\``,
     )
     expect(analysis.overview).toContain("雨天")
+    expect(analysis.recommendations).toHaveLength(1)
+    expect(analysis.recommendations[0].text).toBe("Although it rained")
     expect(analysis.sentences).toHaveLength(1)
     expect(analysis.sentences[0].keyExpressions[0].text).toBe("walked to")
   })
@@ -67,6 +73,7 @@ describe("reading analysis", () => {
     const analysis = createDemoReadingAnalysis(sampleInput)
     expect(analysis.sentences).toHaveLength(1)
     expect(analysis.grammarFocus).toContain(sampleInput.sentences[0].grammarNote)
+    expect(analysis.recommendations.length).toBeGreaterThan(0)
     expect(analysis.sentences[0].grammar).toContain("关系词")
   })
 })

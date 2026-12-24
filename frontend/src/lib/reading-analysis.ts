@@ -25,10 +25,16 @@ export type ReadingAnalysisSentence = {
   keyExpressions: Array<{ text: string; note: string }>
 }
 
+export type ReadingAnalysisRecommendation = {
+  text: string
+  reason: string
+}
+
 export type ReadingAnalysisResult = {
   overview: string
   structure: string
   grammarFocus: string[]
+  recommendations: ReadingAnalysisRecommendation[]
   sentences: ReadingAnalysisSentence[]
 }
 
@@ -53,12 +59,13 @@ export function normalizeReadingAnalysisRequest(
 }
 
 const systemPrompt = `You are an English syntax and discourse tutor for Chinese learners. Analyze ONE reading paragraph. Return ONLY one JSON object, no prose and no code fences, with exactly these fields:
-overview, structure, grammarFocus, sentences.
+overview, structure, grammarFocus, recommendations, sentences.
 Rules:
-- All prose values (overview, structure, grammarFocus, translation, grammar, note) must be in Simplified Chinese.
+- All prose values (overview, structure, grammarFocus, translation, grammar, note, reason) must be in Simplified Chinese.
 - overview: 1-2 sentences on the paragraph's main idea and role in the article.
 - structure: how the sentences connect (topic sentence, elaboration, contrast, conclusion, cohesive devices).
 - grammarFocus: an array of 2-4 distinct grammar or syntax points worth learning from this paragraph (e.g. 定语从句, 非谓语, 虚拟语气, 被动语态, 倒装), each a concise Chinese explanation.
+- recommendations: an array of 2-4 most worth memorizing or transferring items from this paragraph, each {text, reason}. text must be a verbatim English phrase from the paragraph or a concise Chinese grammar pattern name; reason is a concise Simplified Chinese explanation of why it is worth learning and how to reuse it.
 - sentences: one object per input sentence in the same order, with {index, english, translation, structure, grammar, keyExpressions}.
   - index: 0-based sentence index matching the input order.
   - english: copy the input sentence verbatim.
@@ -138,6 +145,16 @@ export function parseReadingAnalysis(content: string): ReadingAnalysisResult {
     grammarFocus: Array.isArray(parsed.grammarFocus)
       ? parsed.grammarFocus.map(cleanString).filter(Boolean)
       : [],
+    recommendations: Array.isArray(parsed.recommendations)
+      ? parsed.recommendations
+          .filter(isRecord)
+          .map((entry) => ({
+            text: cleanString(entry.text),
+            reason: cleanString(entry.reason),
+          }))
+          .filter((entry) => entry.text.length > 0)
+          .slice(0, 4)
+      : [],
     sentences,
   }
 }
@@ -189,6 +206,18 @@ export function createDemoReadingAnalysis(
           .filter((note): note is string => Boolean(note)),
       ),
     ).slice(0, 4),
+    recommendations: Array.from(
+      new Set(
+        normalized.sentences
+          .map((sentence) => sentence.grammarNote || sentence.usageNote)
+          .filter((note): note is string => Boolean(note)),
+      ),
+    )
+      .slice(0, 4)
+      .map((note) => ({
+        text: note,
+        reason: "演示模式：来自本段已有句法备注，配置模型后可获得完整推荐理由。",
+      })),
     sentences,
   }
 }

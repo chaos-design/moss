@@ -1,9 +1,10 @@
 "use client"
 
-import { FileUpIcon, SparklesIcon, Square, Volume2Icon, XIcon } from "lucide-react"
+import { FileUpIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { ReaderPronunciation } from "@/features/reading/reader-pronunciation"
+import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
 import type { ReadingSentence } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
@@ -11,12 +12,12 @@ import { cn } from "@/lib/utils"
 export type WordCardSpeech = {
   /** 从词组浮窗快速导入表达库，来源句随导入带入。 */
   onImport: (phrase: string, sentence: ReadingSentence, paragraphIndex: number) => void
-  /** 朗读当前词（例句或词本身）。 */
-  speak: (phrase: string) => void
+  /** 按口音朗读当前词（例句或词本身）。 */
+  speak: (phrase: string, accent: EnglishAccent) => void
   /** 停止朗读。 */
   stopSpeaking: () => void
-  /** 是否正在朗读。 */
-  speaking: boolean
+  /** 当前正在朗读的口音。 */
+  speakingAccent?: EnglishAccent | null
   /** 打开指定段落的整段 AI 句法分析。 */
   onAnalyze: (paragraphIndex: number) => void
 }
@@ -37,7 +38,7 @@ export function ReadingWordCard({
   onClose,
   speak,
   stopSpeaking,
-  speaking,
+  speakingAccent = null,
 }: {
   phrase: string
   note?: string
@@ -51,9 +52,9 @@ export function ReadingWordCard({
   /** 整段 AI 句法分析。 */
   onAnalyze?: (paragraphIndex: number) => void
   onClose: () => void
-  speak: () => void
+  speak: (phrase: string, accent: EnglishAccent) => void
   stopSpeaking: () => void
-  speaking: boolean
+  speakingAccent?: EnglishAccent | null
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
@@ -117,19 +118,14 @@ export function ReadingWordCard({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 text-[11px] text-[var(--reader-muted)]">
-        <span className="shrink-0 whitespace-nowrap rounded-sm bg-[var(--reader-surface-2)] px-1.5 py-0.5 font-sans">
-          us
-        </span>
-        <span className="min-w-0 flex-1 truncate font-sans">{entry?.phonetic ?? ""}</span>
-        <CardActionButton
-          ariaLabel={speaking ? "停止朗读" : "朗读"}
-          active={speaking}
-          onClick={() => (speaking ? stopSpeaking() : speak())}
-        >
-          {speaking ? <Square className="size-3.5" /> : <Volume2Icon className="size-3.5" />}
-        </CardActionButton>
-      </div>
+      <ReaderPronunciation
+        phrase={phrase}
+        entry={entry}
+        speakingAccent={speakingAccent}
+        onSpeak={(text, accent) =>
+          speakingAccent === accent ? stopSpeaking() : speak(text, accent)
+        }
+      />
 
       {senses.length > 0 ? (
         <div className="flex flex-col gap-1.5 border-t border-[var(--reader-border)] pt-2.5">

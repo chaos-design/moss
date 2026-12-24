@@ -1,6 +1,6 @@
 "use client"
 
-import { BookOpenTextIcon, LoaderCircleIcon } from "lucide-react"
+import { BookOpenTextIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -14,9 +14,10 @@ import { useReadingPrefs } from "@/features/reading/use-reading-prefs"
 import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { useLocalTts } from "@/features/speech/use-local-tts"
-import { lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
 import { buildReadingSelection } from "@/lib/reading-selection"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
+import { resolveAccentVoice } from "@/lib/tts-config"
 
 const panelTabs: Array<{ value: ReadingPanelTab; label: string }> = [
   { value: "words", label: "单词" },
@@ -27,7 +28,7 @@ const panelTabs: Array<{ value: ReadingPanelTab; label: string }> = [
 /** 单篇阅读工作区：全屏仿真阅读器，顶部工具栏 + 正文 + 右侧三页签解析。 */
 export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const router = useRouter()
-  const { articles } = useReadingArticles()
+  const { articles, loading: articlesLoading, reload: reloadArticles } = useReadingArticles()
   const article: ReadingArticle | undefined = articles.find((a) => a.articleKey === articleKey)
   const { progress, mark, hideTranslation, setView } = useReadingState(articleKey)
   const { prefs, updatePrefs, setPanelTab } = useReadingPrefs()
@@ -42,27 +43,39 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     sentence: ReadingSentence
     paragraphIndex: number
   } | null>(null)
-  const { speak, stop, playbackState } = useLocalTts()
+  const { speak, speakWithVoice, stop, config } = useLocalTts()
+  const [speakingAccent, setSpeakingAccent] = useState<EnglishAccent | null>(null)
 
-  if (!progress) {
-    return (
-      <div className="flex min-h-svh items-center justify-center text-muted-foreground">
-        <LoaderCircleIcon className="size-5 animate-spin" aria-hidden="true" />
-      </div>
-    )
+  function speakWord(phrase: string, accent: EnglishAccent) {
+    const entry = lookupReaderDictionary(phrase)
+    const text = entry?.example ?? phrase
+    const voice = resolveAccentVoice(accent, config)
+    const task = voice ? speakWithVoice(text, { engine: config.engine, voice }) : speak(text)
+    setSpeakingAccent(accent)
+    void task.catch(() => undefined).finally(() => setSpeakingAccent(null))
+  }
+
+  if (articlesLoading || !progress) {
+    return <ReaderLoadingView />
   }
 
   if (!article) {
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-3">
+      <div className="flex min-h-svh flex-col items-center justify-center gap-3 px-6 text-center">
         <BookOpenTextIcon className="size-8 text-muted-foreground" aria-hidden="true" />
-        <p className="font-serif text-lg font-semibold">语篇暂不可用</p>
-        <p className="text-sm text-muted-foreground">
-          导入语篇只在当前设备可用；登录后随账号同步。
+        <p className="font-serif text-lg font-semibold">语篇加载失败</p>
+        <p className="max-w-sm text-sm leading-6 text-muted-foreground">
+          未能载入该语篇，可能是本机缓存已清理或云端同步尚未完成。可重试加载，或返回语篇列表重新打开。
         </p>
-        <Button type="button" size="sm" onClick={() => router.push("/workspace/reading")}>
-          语篇列表
-        </Button>
+        <div className="mt-1 flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => reloadArticles()}>
+            <RotateCwIcon data-icon="inline-start" />
+            重新加载
+          </Button>
+          <Button type="button" size="sm" onClick={() => router.push("/workspace/reading")}>
+            语篇列表
+          </Button>
+        </div>
       </div>
     )
   }
@@ -88,13 +101,12 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
       setSelectedParagraphIndex(paragraphIndex)
       setCardImport({ phrase, sentence, paragraphIndex })
     },
-    speak: (phrase) => {
-      const entry = lookupReaderDictionary(phrase)
-      const text = entry?.example ?? phrase
-      void speak(text).catch(() => undefined)
+    speak: speakWord,
+    stopSpeaking: () => {
+      stop()
+      setSpeakingAccent(null)
     },
-    stopSpeaking: () => stop(),
-    speaking: playbackState === "playing" || playbackState === "loading",
+    speakingAccent,
     onAnalyze: (paragraphIndex) => {
       setSelectedParagraphIndex(paragraphIndex)
       setPanelTab("sentences")
@@ -171,7 +183,63 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           showTranslation={prefs.showTranslation}
           analysisParagraphIndex={selectedParagraphIndex}
           analysisTrigger={analysisTrigger}
+          onSpeakWord={speakWord}
+          speakingAccent={speakingAccent}
         />
+      </div>
+    </div>
+  )
+}
+
+/** 语篇载入骨架：先给确定性的加载反馈，再判定是否真的失败。 */
+function ReaderLoadingView() {
+  return (
+    <div className="flex h-full min-h-svh flex-col overflow-hidden">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
+          正在加载语篇…
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-6 w-16 rounded bg-muted" />
+          <span className="h-6 w-20 rounded bg-muted" />
+        </div>
+      </div>
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative flex-1 px-6 py-10 sm:px-12">
+          <div className="reader-skeleton pointer-events-none absolute inset-0 z-10" />
+          <div className="mx-auto flex max-w-2xl flex-col gap-4">
+            <span className="h-7 w-2/3 rounded bg-muted" />
+            <span className="h-3 w-32 rounded bg-muted/70" />
+            <div className="mt-4 flex flex-col gap-3">
+              {[100, 92, 96, 84, 94, 70].map((width, index) => (
+                <span
+                  key={index}
+                  className="h-3.5 rounded bg-muted/80"
+                  style={{ width: `${width}%` }}
+                />
+              ))}
+            </div>
+            <div className="mt-6 flex flex-col gap-3">
+              {[96, 88, 92, 64].map((width, index) => (
+                <span
+                  key={index}
+                  className="h-3.5 rounded bg-muted/70"
+                  style={{ width: `${width}%` }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="hidden w-[288px] shrink-0 border-l p-3.5 lg:block">
+          <div className="relative flex flex-col gap-3">
+            <div className="reader-skeleton pointer-events-none absolute inset-0 z-10" />
+            <span className="h-8 w-full rounded bg-muted" />
+            {[0, 1, 2, 3, 4].map((item) => (
+              <span key={item} className="h-7 w-full rounded bg-muted/70" />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   )

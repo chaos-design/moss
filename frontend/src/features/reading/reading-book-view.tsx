@@ -489,9 +489,9 @@ function PeekedWordCard({
         onClose()
       }}
       onClose={onClose}
-      speak={() => wordCard.speak(phrase)}
+      speak={(text, accent) => wordCard.speak(text, accent)}
       stopSpeaking={wordCard.stopSpeaking}
-      speaking={wordCard.speaking}
+      speakingAccent={wordCard.speakingAccent}
     />
   )
 }

@@ -13,7 +13,10 @@ export type DictionarySense = {
 
 export type DictionaryEntry = {
   phrase: string
+  /** 兼作默认（美音）音标，保留兼容旧调用方。 */
   phonetic: string
+  phoneticUs?: string
+  phoneticUk?: string
   senses: DictionarySense[]
   example?: string
   exampleTranslation?: string
@@ -22,10 +25,14 @@ export type DictionaryEntry = {
   tags: string[]
 }
 
+export type EnglishAccent = "us" | "uk"
+
 const entries: DictionaryEntry[] = [
   {
     phrase: "immortal",
     phonetic: "/ɪˈmɔːrt(ə)l/",
+    phoneticUs: "/ɪˈmɔːrt(ə)l/",
+    phoneticUk: "/ɪˈmɔːt(ə)l/",
     senses: [
       { pos: "词", meaning: "长的，永恒的，不朽的，流芳百世的" },
       { pos: "名", meaning: "不朽的人物，名垂千古的人物，神，永生不灭者" },
@@ -39,6 +46,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "fire off",
     phonetic: "/ˈfaɪər ɒf/",
+    phoneticUs: "/ˈfaɪər ɔːf/",
+    phoneticUk: "/ˈfaɪə ɒf/",
     senses: [
       { pos: "词", meaning: "开（枪、炮）；连续发射" },
       { pos: "web", meaning: "开火，发射；匆忙发出" },
@@ -52,6 +61,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "luminous",
     phonetic: "/ˈluːmɪnəs/",
+    phoneticUs: "/ˈluːmɪnəs/",
+    phoneticUk: "/ˈluːmɪnəs/",
     senses: [
       { pos: "adj", meaning: "明亮的，发光的，夜光的，（文学）美好的" },
       { pos: "web", meaning: "光明的，发光的" },
@@ -62,6 +73,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "straightforward",
     phonetic: "/ˌstreɪtˈfɔːwəd/",
+    phoneticUs: "/ˌstreɪtˈfɔːrwərd/",
+    phoneticUk: "/ˌstreɪtˈfɔːwəd/",
     senses: [
       { pos: "adv", meaning: "坦率地" },
       { pos: "adj", meaning: "简单的，易懂的，不复杂的；老实的，坦率的，直接的" },
@@ -73,6 +86,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "universally acknowledged",
     phonetic: "/ˌjuːnɪˈvɜːsəli əkˈnɒlɪdʒd/",
+    phoneticUs: "/ˌjuːnɪˈvɜːrsəli əkˈnɑːlɪdʒd/",
+    phoneticUk: "/ˌjuːnɪˈvɜːsəli əkˈnɒlɪdʒd/",
     senses: [
       { pos: "词", meaning: "普遍公认的，举世公认的" },
       { pos: "web", meaning: "普遍承认；公认为" },
@@ -85,6 +100,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "in possession of",
     phonetic: "/ɪn pəˈzeʃn ɒv/",
+    phoneticUs: "/ɪn pəˈzeʃn əv/",
+    phoneticUk: "/ɪn pəˈzeʃn ɒv/",
     senses: [
       { pos: "词", meaning: "拥有，持有（某物）" },
       { pos: "web", meaning: "拥有；占据" },
@@ -95,6 +112,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "vulnerable",
     phonetic: "/ˈvʌlnərəbl/",
+    phoneticUs: "/ˈvʌlnərəbl/",
+    phoneticUk: "/ˈvʌlnərəbl/",
     senses: [
       { pos: "adj", meaning: "脆弱的，易受伤害的，易受攻击的" },
       { pos: "web", meaning: "脆弱；易受伤" },
@@ -105,6 +124,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "turn over",
     phonetic: "/tɜːrn ˈoʊvər/",
+    phoneticUs: "/tɜːrn ˈoʊvər/",
+    phoneticUk: "/tɜːn ˈəʊvə/",
     senses: [
       { pos: "词", meaning: "翻阅；移交；翻身；（在心里）反复琢磨" },
       { pos: "web", meaning: "翻转；营业额" },
@@ -115,6 +136,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "feel like",
     phonetic: "/fiːl laɪk/",
+    phoneticUs: "/fiːl laɪk/",
+    phoneticUk: "/fiːl laɪk/",
     senses: [
       { pos: "词", meaning: "想要，有……的念头；感觉像" },
       { pos: "web", meaning: "想（做某事）；摸起来像" },
@@ -125,6 +148,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "advantages",
     phonetic: "/ədˈvɑːntɪdʒɪz/",
+    phoneticUs: "/ədˈvæntɪdʒɪz/",
+    phoneticUk: "/ədˈvɑːntɪdʒɪz/",
     senses: [
       { pos: "名", meaning: "优势，有利条件，益处" },
       { pos: "web", meaning: "优点；有利因素" },
@@ -135,6 +160,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "at once",
     phonetic: "/ət wʌns/",
+    phoneticUs: "/ət wʌns/",
+    phoneticUk: "/ət wʌns/",
     senses: [
       { pos: "词", meaning: "立刻，马上；同时" },
       { pos: "web", meaning: "立即；一起" },
@@ -145,6 +172,8 @@ const entries: DictionaryEntry[] = [
   {
     phrase: "saw",
     phonetic: "/sɔː/",
+    phoneticUs: "/sɔː/",
+    phoneticUk: "/sɔː/",
     senses: [
       { pos: "名", meaning: "锯；格言，谚语" },
       { pos: "词", meaning: "锯开；see 的过去式" },
@@ -168,4 +197,15 @@ const index = new Map(entries.map((entry) => [normalize(entry.phrase), entry]))
 /** 词库命中返回完整词条；未命中返回 undefined，由调用方回退语篇注释。 */
 export function lookupReaderDictionary(phrase: string): DictionaryEntry | undefined {
   return index.get(normalize(phrase))
+}
+
+/** 按口音取音标；缺少分口音音标时回退到词条默认音标。 */
+export function getDictionaryPhonetic(
+  entry: DictionaryEntry | undefined,
+  accent: EnglishAccent,
+): string {
+  if (!entry) {
+    return ""
+  }
+  return (accent === "uk" ? entry.phoneticUk : entry.phoneticUs) ?? entry.phonetic
 }

@@ -223,6 +223,26 @@ export function getShadowingVoicePair(config: TtsConfig): {
   return { learner, partner }
 }
 
+/**
+ * 阅读词卡按口音选声：Kokoro 有明确英美声线，可精确切换；
+ * 其他引擎无口音区分，返回 null 由调用方回退当前配置声音。
+ */
+export function resolveAccentVoice(accent: "us" | "uk", config: TtsConfig): string | null {
+  if (config.engine !== "kokoro") {
+    return null
+  }
+  if (accent === "uk") {
+    if (config.voice.startsWith("bf_") || config.voice.startsWith("bm_")) {
+      return config.voice
+    }
+    return config.voice.startsWith("am_") ? "bm_george" : "bf_emma"
+  }
+  if (config.voice.startsWith("af_") || config.voice.startsWith("am_")) {
+    return config.voice
+  }
+  return config.voice.startsWith("bm_") ? "am_michael" : "af_heart"
+}
+
 // Applies a selector choice back onto the config, switching engine and voice together.
 export function applyVoiceSelection(config: TtsConfig, optionValue: string): TtsConfig {
   const option = ttsVoiceOptions.find((item) => item.value === optionValue)

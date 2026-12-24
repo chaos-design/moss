@@ -254,6 +254,28 @@
   background: transparent;
 }
 
+@keyframes reader-skeleton-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.reader-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--foreground) 6%, transparent) 50%,
+    transparent 100%
+  );
+  animation: reader-skeleton-sweep 1.6s ease-in-out infinite;
+}
+
 .reader-justify {
   text-align: justify;
   text-justify: inter-word;

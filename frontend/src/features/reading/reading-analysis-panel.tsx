@@ -1,12 +1,6 @@
 "use client"
 
-import {
-  BookmarkIcon,
-  ChevronRightIcon,
-  LoaderCircleIcon,
-  SparklesIcon,
-  Volume2Icon,
-} from "lucide-react"
+import { BookmarkIcon, ChevronRightIcon, LoaderCircleIcon, SparklesIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -20,13 +14,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ReaderPronunciation } from "@/features/reading/reader-pronunciation"
 import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-import"
 import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { expressionSceneCategoryLabels } from "@/lib/expression-library"
 import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
 import { createExpressionMemoryItemId } from "@/lib/memory"
-import { lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
 import type { ReadingAnalysisResult } from "@/lib/reading-analysis"
 import { requestReadingAnalysis } from "@/lib/reading-analysis-client"
 import { getReadingStats, normalizeReadingPhrase } from "@/lib/reading-page"
@@ -60,6 +55,8 @@ export function ReadingAnalysisPanel({
   showTranslation = true,
   analysisParagraphIndex,
   analysisTrigger = 0,
+  onSpeakWord,
+  speakingAccent = null,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -77,6 +74,9 @@ export function ReadingAnalysisPanel({
   analysisParagraphIndex?: number
   /** 递增即触发指定段落的整段 AI 分析。 */
   analysisTrigger?: number
+  /** 按口音朗读词条；未接线时隐藏发音控件。 */
+  onSpeakWord?: (phrase: string, accent: EnglishAccent) => void
+  speakingAccent?: EnglishAccent | null
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
@@ -246,6 +246,7 @@ export function ReadingAnalysisPanel({
               .map((item) => {
                 const rowKey = item.normalized || item.phrase
                 const expanded = expandedWords.has(rowKey)
+                const entry = item.phrase ? lookupReaderDictionary(item.phrase) : undefined
                 const rowMatched = item.phrase ? matchPhraseToLibrary(item.phrase) : null
                 const rowItem = rowMatched?.matched ? rowMatched.item : null
                 function toggleRow() {
@@ -308,14 +309,14 @@ export function ReadingAnalysisPanel({
                         inert={!expanded || undefined}
                       >
                         <div className="flex flex-col gap-2 px-2 pb-2.5 pt-1">
-                          {item.phonetic ? (
-                            <div className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
-                              <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 font-sans text-[10px]">
-                                us
-                              </span>
-                              <span className="font-mono text-[11px]">/{item.phonetic}/</span>
-                              <Volume2Icon className="size-3" />
-                            </div>
+                          {onSpeakWord ? (
+                            <ReaderPronunciation
+                              phrase={item.phrase}
+                              entry={entry}
+                              onSpeak={onSpeakWord}
+                              speakingAccent={speakingAccent}
+                              compact
+                            />
                           ) : null}
                           {item.meaning ? (
                             <p className="text-[11px] leading-5 text-[var(--reader-text)]">
@@ -362,9 +363,10 @@ export function ReadingAnalysisPanel({
         </TabsContent>
 
         <TabsContent value="sentences" className="flex flex-col gap-3 p-3.5">
-          <section className="flex flex-col gap-2 border-b border-[var(--reader-border)] pb-3">
+          {/* 控制栏吸顶：滚动逐句拆解时仍可切换段落与重新分析。 */}
+          <section className="sticky top-10 z-10 -mx-3.5 -mt-3.5 flex flex-col gap-2 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold">整段 AI 分析</p>
+              <p className="text-xs font-semibold text-[var(--reader-text)]">整段 AI 分析</p>
               <Select
                 value={String(analysisParagraph)}
                 onValueChange={(value) => setAnalysisParagraph(Number(value ?? 0))}
@@ -389,7 +391,7 @@ export function ReadingAnalysisPanel({
             </div>
             <button
               type="button"
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               style={{ background: "var(--reader-accent)" }}
               disabled={analysisBusy}
               onClick={() => void runParagraphAnalysis(analysisParagraph)}
@@ -406,93 +408,149 @@ export function ReadingAnalysisPanel({
                   : "AI 分析整段句法"}
             </button>
             {analysisError ? (
-              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-600">
+              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-5 text-amber-600">
                 {analysisError}
               </p>
             ) : null}
-            {analysis ? (
-              <div className="flex flex-col gap-2.5 text-[11px] leading-5">
-                <ParagraphAnalysisBlock label="段落主旨" text={analysis.overview} />
-                <ParagraphAnalysisBlock label="语篇结构" text={analysis.structure} />
-                {analysis.grammarFocus.length > 0 ? (
-                  <div>
-                    <p className="font-medium">语法重点</p>
-                    <ul className="mt-1 flex flex-col gap-1 text-[var(--reader-muted)]">
-                      {analysis.grammarFocus.map((item, index) => (
-                        <li key={index} className="flex gap-1.5">
-                          <span className="text-[var(--reader-accent)]">·</span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                <div className="flex flex-col gap-2 border-t border-[var(--reader-border)] pt-2.5">
-                  <p className="font-medium">逐句句法拆解</p>
-                  {analysis.sentences.map((item, index) => (
-                    <div
-                      key={`${item.index}-${index}`}
-                      className="flex flex-col gap-1 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] p-2"
-                    >
-                      <p className="font-serif text-[11px] leading-5">
-                        <span className="mr-1 font-mono text-[10px] text-[var(--reader-accent)]">
-                          {index + 1}.
-                        </span>
-                        {item.english}
-                      </p>
-                      {item.translation ? (
-                        <p className="text-[var(--reader-muted)]" lang="zh">
-                          {item.translation}
-                        </p>
-                      ) : null}
-                      {item.structure ? (
-                        <InfoRow label="句子骨架">{item.structure}</InfoRow>
-                      ) : null}
-                      {item.grammar ? (
-                        <InfoRow label="句法与时态">{item.grammar}</InfoRow>
-                      ) : null}
-                      {item.keyExpressions.length > 0 ? (
-                        <div>
-                          <p className="font-medium">重点表达</p>
-                          <ul className="mt-0.5 flex flex-col gap-0.5 text-[var(--reader-muted)]">
-                            {item.keyExpressions.map((entry, keyIndex) => (
-                              <li key={keyIndex}>
-                                <span className="font-medium text-[var(--reader-text)]">
-                                  {entry.text}
-                                </span>
-                                {entry.note ? `：${entry.note}` : ""}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
           </section>
 
+          {analysis ? (
+            <div className="flex flex-col gap-3 text-xs leading-5">
+              {analysis.recommendations.length > 0 ? (
+                <section
+                  className="flex flex-col gap-2 rounded-md border border-[var(--reader-border)] border-l-2 border-l-[var(--reader-accent)] p-2.5"
+                  style={{ background: "var(--reader-accent-soft)" }}
+                  aria-label="推荐掌握"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <SparklesIcon
+                      className="size-3.5 text-[var(--reader-accent)]"
+                      aria-hidden="true"
+                    />
+                    <p className="text-xs font-semibold text-[var(--reader-text)]">推荐掌握</p>
+                    <span className="ml-auto rounded-full bg-[var(--reader-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--reader-accent)]">
+                      {analysis.recommendations.length} 项
+                    </span>
+                  </div>
+                  <ul className="flex flex-col gap-2">
+                    {analysis.recommendations.map((item, index) => (
+                      <li key={index} className="flex flex-col gap-0.5">
+                        <mark className="w-fit rounded-sm bg-[var(--reader-highlight-strong)] px-1 font-serif text-xs font-semibold text-[var(--reader-text)]">
+                          {item.text}
+                        </mark>
+                        {item.reason ? (
+                          <span className="text-[11px] leading-4 text-[var(--reader-muted)]">
+                            {item.reason}
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              <ParagraphAnalysisBlock label="段落主旨" text={analysis.overview} />
+              <ParagraphAnalysisBlock label="语篇结构" text={analysis.structure} />
+
+              {analysis.grammarFocus.length > 0 ? (
+                <section className="flex flex-col gap-1.5">
+                  <p className="text-[11px] font-semibold text-[var(--reader-text)]">
+                    语法重点
+                  </p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {analysis.grammarFocus.map((item, index) => (
+                      <li
+                        key={index}
+                        className="rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] px-2 py-1 text-[11px] leading-4 text-[var(--reader-text)]"
+                      >
+                        <span className="mr-1 font-semibold text-[var(--reader-accent)]">
+                          ·
+                        </span>
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              <div className="flex flex-col gap-2">
+                <p className="sticky top-[128px] z-[5] -mx-1 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-1 pb-1.5 pt-1 text-xs font-semibold text-[var(--reader-text)]">
+                  逐句句法拆解
+                </p>
+                {analysis.sentences.map((item, index) => (
+                  <div
+                    key={`${item.index}-${index}`}
+                    className="flex flex-col gap-1.5 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] p-2.5"
+                  >
+                    <p className="font-serif text-xs leading-5 text-[var(--reader-text)]">
+                      <span className="mr-1 inline-flex size-4 items-center justify-center rounded-sm bg-[var(--reader-accent-soft)] font-mono text-[10px] font-semibold text-[var(--reader-accent)]">
+                        {index + 1}
+                      </span>
+                      {highlightExpressions(
+                        item.english,
+                        item.keyExpressions.map((entry) => entry.text),
+                      )}
+                    </p>
+                    {item.translation ? (
+                      <p className="text-xs leading-5 text-[var(--reader-muted)]" lang="zh">
+                        {item.translation}
+                      </p>
+                    ) : null}
+                    {item.structure ? (
+                      <InfoRow label="句子骨架">{item.structure}</InfoRow>
+                    ) : null}
+                    {item.grammar ? <InfoRow label="句法与时态">{item.grammar}</InfoRow> : null}
+                    {item.keyExpressions.length > 0 ? (
+                      <div className="flex flex-col gap-1">
+                        <p className="text-[11px] font-semibold text-[var(--reader-text)]">
+                          重点表达
+                        </p>
+                        <ul className="flex flex-col gap-1">
+                          {item.keyExpressions.map((entry, keyIndex) => (
+                            <li key={keyIndex} className="text-xs leading-5">
+                              <mark className="rounded-sm bg-[var(--reader-highlight)] px-1 font-medium text-[var(--reader-text)]">
+                                {entry.text}
+                              </mark>
+                              {entry.note ? (
+                                <span className="text-[var(--reader-muted)]">
+                                  ：{entry.note}
+                                </span>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {sentence ? (
-            <div className="flex flex-col gap-2">
-              <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--reader-muted)]">
+            <div className="flex flex-col gap-2 border-t border-[var(--reader-border)] pt-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--reader-muted)]">
                 当前句
               </p>
-              <blockquote className="font-serif text-xs leading-5">
+              <blockquote className="font-serif text-xs leading-5 text-[var(--reader-text)]">
                 {sentence.english}
               </blockquote>
               {showTranslation && sentence.chinese ? (
-                <p className="text-[11px] leading-4 text-[var(--reader-muted)]" lang="zh">
+                <p className="text-xs leading-5 text-[var(--reader-muted)]" lang="zh">
                   {sentence.chinese}
                 </p>
               ) : null}
               {sentence.vocabulary.length > 0 ? (
-                <div>
-                  <p className="text-[11px] font-medium">词汇 / 短语</p>
-                  <ul className="mt-1 flex flex-col gap-1">
+                <div className="flex flex-col gap-1">
+                  <p className="text-[11px] font-semibold text-[var(--reader-text)]">
+                    词汇 / 短语
+                  </p>
+                  <ul className="flex flex-col gap-1">
                     {sentence.vocabulary.map((word, index) => (
-                      <li key={index} className="text-[11px] leading-4">
-                        <span className="font-medium">{word.text}</span>{" "}
+                      <li key={index} className="text-xs leading-5">
+                        <span className="font-medium text-[var(--reader-text)]">
+                          {word.text}
+                        </span>{" "}
                         <span className="text-[var(--reader-muted)]">{word.note}</span>
                       </li>
                     ))}
@@ -505,7 +563,7 @@ export function ReadingAnalysisPanel({
               {sentence.usageNote ? <InfoRow label="用法">{sentence.usageNote}</InfoRow> : null}
             </div>
           ) : (
-            <p className="text-[11px] text-[var(--reader-muted)]">当前语篇暂无可解析的句子。</p>
+            <p className="text-xs text-[var(--reader-muted)]">当前语篇暂无可解析的句子。</p>
           )}
         </TabsContent>
 
@@ -693,20 +751,70 @@ function StatRow({
 function ParagraphAnalysisBlock({ label, text }: { label: string; text: string }) {
   if (!text) return null
   return (
-    <div>
-      <p className="font-medium">{label}</p>
-      <p className="mt-0.5 text-[var(--reader-muted)]">{text}</p>
+    <div className="flex flex-col gap-0.5 border-l-2 border-[var(--reader-border)] pl-2.5">
+      <p className="text-[11px] font-semibold text-[var(--reader-text)]">{label}</p>
+      <p className="text-xs leading-5 text-[var(--reader-muted)]">{text}</p>
     </div>
   )
 }
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <p className="font-medium text-[var(--reader-text)]">{label}</p>
-      <p className="mt-0.5 text-[var(--reader-muted)]">{children}</p>
+    <div className="flex flex-col gap-0.5">
+      <p className="text-[11px] font-semibold text-[var(--reader-text)]">{label}</p>
+      <p className="text-xs leading-5 text-[var(--reader-muted)]">{children}</p>
     </div>
   )
+}
+
+/** 在英文原句中高亮 AI 给出的重点表达，长词优先，避免重叠嵌套。 */
+function highlightExpressions(text: string, phrases: readonly string[]): React.ReactNode {
+  const candidates = phrases
+    .map((phrase) => phrase.trim())
+    .filter((phrase) => phrase.length > 0)
+    .sort((a, b) => b.length - a.length)
+  if (candidates.length === 0) {
+    return text
+  }
+  const lower = text.toLocaleLowerCase()
+  const ranges: Array<{ start: number; end: number }> = []
+  for (const phrase of candidates) {
+    const needle = phrase.toLocaleLowerCase()
+    let from = 0
+    while (from < lower.length) {
+      const start = lower.indexOf(needle, from)
+      if (start < 0) break
+      const end = start + needle.length
+      if (!ranges.some((range) => start < range.end && end > range.start)) {
+        ranges.push({ start, end })
+      }
+      from = start + 1
+    }
+  }
+  if (ranges.length === 0) {
+    return text
+  }
+  ranges.sort((a, b) => a.start - b.start)
+  const nodes: React.ReactNode[] = []
+  let cursor = 0
+  ranges.forEach((range, index) => {
+    if (range.start > cursor) {
+      nodes.push(text.slice(cursor, range.start))
+    }
+    nodes.push(
+      <mark
+        key={`${range.start}-${index}`}
+        className="rounded-sm bg-[var(--reader-highlight)] px-0.5 text-[var(--reader-text)]"
+      >
+        {text.slice(range.start, range.end)}
+      </mark>,
+    )
+    cursor = range.end
+  })
+  if (cursor < text.length) {
+    nodes.push(text.slice(cursor))
+  }
+  return nodes
 }
 
 function formatNumber(value: number) {
