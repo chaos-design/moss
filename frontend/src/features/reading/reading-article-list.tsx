@@ -239,7 +239,7 @@ export function ReadingArticleList() {
               article={article}
               onOpen={() => router.push(`/workspace/reading/${article.articleKey}`)}
               onDelete={
-                article.source === "imported"
+                article.source !== "builtin"
                   ? () => void removeArticle(article.articleKey)
                   : undefined
               }

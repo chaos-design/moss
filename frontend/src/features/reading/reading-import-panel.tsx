@@ -2,9 +2,11 @@
 
 import {
   BracesIcon,
+  CheckIcon,
   FileSpreadsheetIcon,
   FileUpIcon,
   LoaderCircleIcon,
+  RotateCcwIcon,
   SparklesIcon,
 } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -31,11 +33,29 @@ import { Textarea } from "@/components/ui/textarea"
 import { requestGeneratedReadingArticle } from "@/lib/reading-client"
 import { parseReadingImport, splitIntoParagraphs } from "@/lib/reading-import"
 import type { ReadingArticle } from "@/lib/reading-types"
+import { cn } from "@/lib/utils"
 
 type ImportMode = "file" | "json" | "ai"
 
-const levels = ["A1", "A2", "B1", "B2", "C1", "C2"]
-const categories = ["生活", "职场", "旅行", "校园", "社交", "健康", "通用"]
+const levels = [
+  { value: "auto", label: "AI 自选" },
+  { value: "A1", label: "A1" },
+  { value: "A2", label: "A2" },
+  { value: "B1", label: "B1" },
+  { value: "B2", label: "B2" },
+  { value: "C1", label: "C1" },
+  { value: "C2", label: "C2" },
+]
+const categories = [
+  { value: "auto", label: "AI 自选" },
+  { value: "生活", label: "生活" },
+  { value: "职场", label: "职场" },
+  { value: "旅行", label: "旅行" },
+  { value: "校园", label: "校园" },
+  { value: "社交", label: "社交" },
+  { value: "健康", label: "健康" },
+  { value: "通用", label: "通用" },
+]
 
 /**
  * 语篇导入面板：上传文本、JSON/CSV 批量预检、AI 生成三种方式。
@@ -57,8 +77,8 @@ export function ReadingImportPanel({
   const [topic, setTopic] = useState("")
   const [aiInput, setAiInput] = useState<"url" | "topic">("topic")
   const [aiUrl, setAiUrl] = useState("")
-  const [level, setLevel] = useState("B1")
-  const [category, setCategory] = useState("生活")
+  const [level, setLevel] = useState("auto")
+  const [category, setCategory] = useState("auto")
   const [generated, setGenerated] = useState<ReadingArticle | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -89,8 +109,8 @@ export function ReadingImportPanel({
     setTopic("")
     setAiInput("topic")
     setAiUrl("")
-    setLevel("B1")
-    setCategory("生活")
+    setLevel("auto")
+    setCategory("auto")
     setGenerated(null)
     setError("")
   }
@@ -262,6 +282,23 @@ export function ReadingImportPanel({
           </TabsContent>
 
           <TabsContent value="ai" className="mt-4 flex flex-col gap-4">
+            {/* 步骤指示：填入信息 → 生成预览 → 确认导入 */}
+            <ol className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <StepIndicator index={1} label="填入信息" active />
+              <StepIndicator
+                index={2}
+                label="生成预览"
+                active={Boolean(generated)}
+                done={Boolean(generated)}
+              />
+              <StepIndicator
+                index={3}
+                label="确认导入"
+                active={Boolean(generated)}
+                done={false}
+              />
+            </ol>
+
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -316,8 +353,8 @@ export function ReadingImportPanel({
                 <span className="font-medium">难度</span>
                 <Select
                   value={level}
-                  onValueChange={(value) => setLevel(value ?? "B1")}
-                  items={levels.map((value) => ({ value, label: value }))}
+                  onValueChange={(value) => setLevel(value ?? "auto")}
+                  items={levels}
                 >
                   <SelectTrigger
                     id="reading-ai-level"
@@ -328,9 +365,9 @@ export function ReadingImportPanel({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {levels.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value}
+                      {levels.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -341,8 +378,8 @@ export function ReadingImportPanel({
                 <span className="font-medium">场景</span>
                 <Select
                   value={category}
-                  onValueChange={(value) => setCategory(value ?? "生活")}
-                  items={categories.map((value) => ({ value, label: value }))}
+                  onValueChange={(value) => setCategory(value ?? "auto")}
+                  items={categories}
                 >
                   <SelectTrigger
                     id="reading-ai-category"
@@ -353,9 +390,9 @@ export function ReadingImportPanel({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {categories.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value}
+                      {categories.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -381,32 +418,46 @@ export function ReadingImportPanel({
               <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 px-3 py-4 text-xs text-muted-foreground">
                 <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
                 {aiInput === "url"
-                  ? `正在按链接主题生成 ${level} 难度语篇，生成后会自动展开预览。`
-                  : `正在按「${topic.trim()}」生成 ${level} 难度语篇，生成后会自动展开预览。`}
+                  ? "正在按链接主题生成语篇，生成后会自动展开预览。"
+                  : `正在按「${topic.trim()}」生成语篇，难度与场景由 AI 自选，生成后会自动展开预览。`}
               </div>
             ) : null}
 
             {generated ? (
-              <div className="flex flex-col gap-2 rounded-lg border p-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium">{generated.title}</p>
-                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
-                    已生成
+              <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate font-serif text-sm font-semibold">{generated.title}</p>
+                  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
+                    生成预览
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {generated.cefrLevel} · {generated.category} · {generated.paragraphs.length}{" "}
                   段 · 约 {generated.estimatedMinutes} 分钟读
                 </p>
-                <blockquote className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/40 px-3 py-2 font-serif text-xs leading-5">
+                <blockquote className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md bg-card px-3 py-2 font-serif text-xs leading-5">
                   {generated.paragraphs
                     .slice(0, 2)
                     .map((paragraph) => paragraph.sentences.map((s) => s.english).join(" "))
                     .join("\n\n")}
                 </blockquote>
-                <p className="text-[11px] text-muted-foreground">
-                  不满意可以换个主题重新生成；满意就直接点下方「确认导入」。
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    不满意可重新生成或改参数；满意就点「确认导入」。
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setGenerated(null)
+                    }}
+                  >
+                    <RotateCcwIcon data-icon="inline-start" />
+                    重新输入
+                  </Button>
+                </div>
               </div>
             ) : null}
           </TabsContent>
@@ -455,5 +506,35 @@ function Preview({ article }: { article: ReadingArticle }) {
         {article.sourceLabel ? ` · 来源 ${article.sourceLabel}` : ""}
       </p>
     </div>
+  )
+}
+
+function StepIndicator({
+  index,
+  label,
+  active,
+  done = false,
+}: {
+  index: number
+  label: string
+  active: boolean
+  done?: boolean
+}) {
+  return (
+    <li className="flex items-center gap-1.5">
+      <span
+        className={cn(
+          "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium",
+          done
+            ? "bg-emerald-500/15 text-emerald-600"
+            : active
+              ? "bg-primary text-primary-foreground"
+              : "bg-muted text-muted-foreground",
+        )}
+      >
+        {done ? <CheckIcon className="size-3" aria-hidden="true" /> : index}
+      </span>
+      <span className={cn(!active && !done && "text-muted-foreground/70")}>{label}</span>
+    </li>
   )
 }

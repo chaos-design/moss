@@ -12,13 +12,20 @@ export type ReadingGenerationRequest = {
   category: string
 }
 
+const cefrLevels = ["A1", "A2", "B1", "B2", "C1", "C2"]
+export const cefrLevelAuto = "auto"
+
 export function normalizeReadingGenerationRequest(input: ReadingGenerationRequest) {
   const topic = input.topic.normalize("NFKC").replace(/\s+/g, " ").trim()
   return {
     topic: topic.slice(0, readingGenerationTopicLimit),
-    cefrLevel: ["A1", "A2", "B1", "B2", "C1", "C2"].includes(input.cefrLevel)
-      ? input.cefrLevel
-      : "B1",
+    // cefrLevel === "auto" 时交给模型自选；否则必须命中枚举，缺省 B1。
+    cefrLevel:
+      input.cefrLevel === cefrLevelAuto
+        ? cefrLevelAuto
+        : cefrLevels.includes(input.cefrLevel)
+          ? input.cefrLevel
+          : "B1",
     category: input.category.trim().slice(0, 40) || "通用",
   }
 }
@@ -39,11 +46,19 @@ Rules:
 
 export function createReadingGenerationMessages(input: ReadingGenerationRequest) {
   const normalized = normalizeReadingGenerationRequest(input)
+  const levelDirective =
+    normalized.cefrLevel === cefrLevelAuto
+      ? `Pick the most suitable CEFR level among ${levels} for this topic, and set cefrLevel accordingly.`
+      : `The article must be written at level ${normalized.cefrLevel}.`
+  const categoryDirective =
+    normalized.category === cefrLevelAuto
+      ? `Pick a fitting Chinese category (e.g. 生活、职场、旅行、校园、社交、健康、通用) and set it.`
+      : `Category must be: ${normalized.category}.`
   return [
     { role: "system" as const, content: systemPrompt },
     {
       role: "user" as const,
-      content: `Write a ${normalized.cefrLevel} article about: ${normalized.topic}\nCategory: ${normalized.category}`,
+      content: `Write a reading article about: ${normalized.topic}\n${levelDirective}\n${categoryDirective}`,
     },
   ]
 }
@@ -92,11 +107,14 @@ function articleRelevanceScore(
   if (article.category === category) {
     score += 2
   }
-  const levelGap = Math.abs(
-    cefrOrder.indexOf(article.cefrLevel) -
-      cefrOrder.indexOf(cefrLevel as (typeof cefrOrder)[number]),
-  )
-  score += Math.max(0, 3 - levelGap)
+  // auto 时不按难度加分，让模型/匹配自选。
+  if (cefrLevel !== cefrLevelAuto) {
+    const levelGap = Math.abs(
+      cefrOrder.indexOf(article.cefrLevel) -
+        cefrOrder.indexOf(cefrLevel as (typeof cefrOrder)[number]),
+    )
+    score += Math.max(0, 3 - levelGap)
+  }
   return score
 }
 
