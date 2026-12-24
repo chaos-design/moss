@@ -106,7 +106,7 @@ export async function POST(request: Request) {
     const content = await requestAiText({
       config: providerConfig,
       temperature: 0.4,
-      maxTokens: 4_000,
+      maxTokens: 8_000,
       messages: createReadingGenerationMessages(input),
       signal: AbortSignal.timeout(providerTimeoutMs),
     })

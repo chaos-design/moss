@@ -2,6 +2,7 @@
 
 import {
   BookOpenTextIcon,
+  CheckSquareIcon,
   ChevronDownIcon,
   ClockIcon,
   PlusIcon,
@@ -11,8 +12,19 @@ import {
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -33,6 +45,7 @@ import { ReadingImportPanel } from "@/features/reading/reading-import-panel"
 import { useReadingArticles } from "@/features/reading/use-reading-articles"
 import { flattenSentences } from "@/lib/reading-articles"
 import type { ReadingArticle } from "@/lib/reading-types"
+import { cn } from "@/lib/utils"
 
 const levelOptions = ["A1", "A2", "B1", "B2", "C1", "C2"]
 const categoryOptions = ["生活", "职场", "旅行", "校园", "社交", "健康", "通用"]
@@ -40,12 +53,24 @@ const categoryOptions = ["生活", "职场", "旅行", "校园", "社交", "健�
 /** 语篇列表：筛选交互沿用场景库 / 表达库的 sticky 搜索 + 多选下拉规范。 */
 export function ReadingArticleList() {
   const router = useRouter()
-  const { articles, imported, loading, cloudAvailable, addArticles, removeArticle } =
-    useReadingArticles()
+  const {
+    articles,
+    imported,
+    loading,
+    cloudAvailable,
+    addArticles,
+    removeArticle,
+    removeArticles,
+  } = useReadingArticles()
   const [query, setQuery] = useState("")
   const [levels, setLevels] = useState<string[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [importOpen, setImportOpen] = useState(false)
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([])
+  const [deleteTarget, setDeleteTarget] = useState<{ keys: string[]; title: string } | null>(
+    null,
+  )
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase()
@@ -73,6 +98,14 @@ export function ReadingArticleList() {
     })
   }, [articles, categories, levels, query])
 
+  const deletableKeys = useMemo(
+    () => filtered.filter((article) => article.source !== "builtin").map((a) => a.articleKey),
+    [filtered],
+  )
+  const selectedDeletable = selectedKeys.filter((key) => deletableKeys.includes(key))
+  const allDeletableSelected =
+    deletableKeys.length > 0 && selectedDeletable.length === deletableKeys.length
+
   function toggleFilter(
     value: string,
     checked: boolean,
@@ -89,6 +122,31 @@ export function ReadingArticleList() {
     setQuery("")
     setLevels([])
     setCategories([])
+  }
+
+  function toggleSelection(articleKey: string) {
+    setSelectedKeys((current) =>
+      current.includes(articleKey)
+        ? current.filter((key) => key !== articleKey)
+        : [...current, articleKey],
+    )
+  }
+
+  function exitSelectionMode() {
+    setSelectionMode(false)
+    setSelectedKeys([])
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return
+    const keys = deleteTarget.keys
+    setDeleteTarget(null)
+    if (keys.length === 1) {
+      await removeArticle(keys[0])
+    } else {
+      await removeArticles(keys)
+    }
+    setSelectedKeys((current) => current.filter((key) => !keys.includes(key)))
   }
 
   return (
@@ -200,10 +258,57 @@ export function ReadingArticleList() {
         >
           清除
         </Button>
-        <Button type="button" size="sm" className="ml-auto" onClick={() => setImportOpen(true)}>
-          <PlusIcon data-icon="inline-start" />
-          导入语篇
-        </Button>
+        {selectionMode ? (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedKeys(allDeletableSelected ? [] : deletableKeys)}
+              disabled={deletableKeys.length === 0}
+            >
+              {allDeletableSelected ? "取消全选" : "全选可删"}
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              已选 {selectedDeletable.length}
+            </span>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={selectedDeletable.length === 0}
+              onClick={() =>
+                setDeleteTarget({
+                  keys: selectedDeletable,
+                  title: `将删除选中的 ${selectedDeletable.length} 篇语篇，不可恢复。`,
+                })
+              }
+            >
+              <Trash2Icon data-icon="inline-start" />
+              删除所选
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={exitSelectionMode}>
+              完成
+            </Button>
+          </div>
+        ) : (
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectionMode(true)}
+              disabled={deletableKeys.length === 0}
+            >
+              <CheckSquareIcon data-icon="inline-start" />
+              批量删除
+            </Button>
+            <Button type="button" size="sm" onClick={() => setImportOpen(true)}>
+              <PlusIcon data-icon="inline-start" />
+              导入语篇
+            </Button>
+          </div>
+        )}
       </section>
 
       <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -233,18 +338,32 @@ export function ReadingArticleList() {
         </section>
       ) : (
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="语篇列表">
-          {filtered.map((article) => (
-            <ArticleCard
-              key={article.articleKey}
-              article={article}
-              onOpen={() => router.push(`/workspace/reading/${article.articleKey}`)}
-              onDelete={
-                article.source !== "builtin"
-                  ? () => void removeArticle(article.articleKey)
-                  : undefined
-              }
-            />
-          ))}
+          {filtered.map((article) => {
+            const deletable = article.source !== "builtin"
+            const selected = selectedKeys.includes(article.articleKey)
+            return (
+              <ArticleCard
+                key={article.articleKey}
+                article={article}
+                selectionMode={selectionMode}
+                selected={selected}
+                onOpen={() =>
+                  selectionMode
+                    ? deletable && toggleSelection(article.articleKey)
+                    : router.push(`/workspace/reading/${article.articleKey}`)
+                }
+                onDelete={
+                  deletable
+                    ? () =>
+                        setDeleteTarget({
+                          keys: [article.articleKey],
+                          title: `将删除「${article.title}」，不可恢复。`,
+                        })
+                    : undefined
+                }
+              />
+            )
+          })}
         </section>
       )}
 
@@ -253,21 +372,50 @@ export function ReadingArticleList() {
         onOpenChange={setImportOpen}
         onImport={addArticles}
       />
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除语篇</AlertDialogTitle>
+            <AlertDialogDescription>{deleteTarget?.title}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void confirmDelete()}>
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
 
 function ArticleCard({
   article,
+  selectionMode,
+  selected,
   onOpen,
   onDelete,
 }: {
   article: ReadingArticle
+  selectionMode: boolean
+  selected: boolean
   onOpen: () => void
   onDelete?: () => void
 }) {
   return (
-    <article className="relative flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+    <article
+      className={cn(
+        "relative flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4",
+        selectionMode && selected && "border-primary bg-primary/5",
+      )}
+    >
       <button
         type="button"
         onClick={onOpen}
@@ -297,7 +445,17 @@ function ArticleCard({
           <span>{flattenSentences(article).length} 句</span>
         </div>
       </button>
-      {onDelete ? (
+      {selectionMode ? (
+        onDelete ? (
+          <div className="absolute right-3 top-3">
+            <Checkbox
+              aria-label={`选择语篇 ${article.title}`}
+              checked={selected}
+              onCheckedChange={onOpen}
+            />
+          </div>
+        ) : null
+      ) : onDelete ? (
         <button
           type="button"
           aria-label={`删除语篇 ${article.title}`}

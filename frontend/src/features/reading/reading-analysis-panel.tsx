@@ -1,12 +1,25 @@
 "use client"
 
-import { BookmarkIcon, ChevronRightIcon, type SparklesIcon, Volume2Icon } from "lucide-react"
+import {
+  BookmarkIcon,
+  ChevronRightIcon,
+  LoaderCircleIcon,
+  SparklesIcon,
+  Volume2Icon,
+} from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useLearningMemory } from "@/components/learning-memory-provider"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ReaderMascot } from "@/features/reading/reader-mascot"
 import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-import"
 import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
@@ -14,6 +27,8 @@ import { expressionSceneCategoryLabels } from "@/lib/expression-library"
 import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
 import { createExpressionMemoryItemId } from "@/lib/memory"
 import { lookupReaderDictionary } from "@/lib/reader-dictionary"
+import type { ReadingAnalysisResult } from "@/lib/reading-analysis"
+import { requestReadingAnalysis } from "@/lib/reading-analysis-client"
 import { getReadingStats, normalizeReadingPhrase } from "@/lib/reading-page"
 import { buildReadingSelection, matchPhraseToLibrary } from "@/lib/reading-selection"
 import type {
@@ -43,6 +58,8 @@ export function ReadingAnalysisPanel({
   wordNotes,
   panelTabs,
   showTranslation = true,
+  analysisParagraphIndex,
+  analysisTrigger = 0,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -56,6 +73,10 @@ export function ReadingAnalysisPanel({
   panelTabs: PanelTabs
   /** 显示译文：控制右侧句子区是否展示当前句中文翻译。默认开启。 */
   showTranslation?: boolean
+  /** 浮窗/正文触发分析时指定的段落序号。 */
+  analysisParagraphIndex?: number
+  /** 递增即触发指定段落的整段 AI 分析。 */
+  analysisTrigger?: number
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
@@ -64,6 +85,38 @@ export function ReadingAnalysisPanel({
   const [importPhrase, setImportPhrase] = useState("")
   // 词表行级展开：各行独立，可同时展开，不互斥。键为归一化词。
   const [expandedWords, setExpandedWords] = useState<Set<string>>(new Set())
+  const [analysisParagraph, setAnalysisParagraph] = useState(analysisParagraphIndex ?? 0)
+  const [analysis, setAnalysis] = useState<ReadingAnalysisResult | null>(null)
+  const [analysisBusy, setAnalysisBusy] = useState(false)
+  const [analysisError, setAnalysisError] = useState("")
+  const articleRef = useRef(article)
+  articleRef.current = article
+
+  async function runParagraphAnalysis(index: number) {
+    const paragraph = articleRef.current.paragraphs[index]
+    if (!paragraph || analysisBusy) {
+      return
+    }
+    setAnalysisBusy(true)
+    setAnalysisError("")
+    try {
+      const result = await requestReadingAnalysis({
+        english: paragraph.english,
+        chinese: paragraph.chinese,
+        sentences: paragraph.sentences.map((item) => ({
+          english: item.english,
+          chinese: item.chinese,
+          grammarNote: item.grammarNote,
+          usageNote: item.usageNote,
+        })),
+      })
+      setAnalysis(result)
+    } catch (err) {
+      setAnalysisError(err instanceof Error ? err.message : "段落分析失败，请稍后重试。")
+    } finally {
+      setAnalysisBusy(false)
+    }
+  }
 
   // 正文点选词时自动展开对应词表行（不收起其他已展开行）。
   useEffect(() => {
@@ -73,6 +126,24 @@ export function ReadingAnalysisPanel({
     const key = normalizeReadingPhrase(selectedWord)
     setExpandedWords((current) => (current.has(key) ? current : new Set([...current, key])))
   }, [selectedWord])
+
+  // 换语篇时清空旧段落分析，避免串篇。
+  useEffect(() => {
+    setAnalysis(null)
+    setAnalysisError("")
+    setAnalysisParagraph(0)
+  }, [article.articleKey])
+
+  // 词组浮窗 / 正文显式触发时自动拉取对应段落分析。
+  useEffect(() => {
+    if (analysisTrigger <= 0 || analysisParagraphIndex === undefined) {
+      return
+    }
+    setAnalysisParagraph(analysisParagraphIndex)
+    void runParagraphAnalysis(analysisParagraphIndex)
+    // 仅响应显式触发，避免 article 引用变化导致重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysisTrigger])
 
   const selection = sentence
     ? buildReadingSelection({
@@ -291,12 +362,119 @@ export function ReadingAnalysisPanel({
         </TabsContent>
 
         <TabsContent value="sentences" className="flex flex-col gap-3 p-3.5">
-          <section className="flex flex-col items-center gap-2 py-6 text-center">
-            <ReaderMascot />
-            <p className="text-[11px] text-[var(--reader-muted)]">本书还没有收藏的句子</p>
+          <section className="flex flex-col gap-2 border-b border-[var(--reader-border)] pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold">整段 AI 分析</p>
+              <Select
+                value={String(analysisParagraph)}
+                onValueChange={(value) => setAnalysisParagraph(Number(value ?? 0))}
+                items={article.paragraphs.map((_, index) => ({
+                  value: String(index),
+                  label: `第 ${index + 1} 段`,
+                }))}
+              >
+                <SelectTrigger className="h-7 w-20 text-[11px]" aria-label="选择分析段落">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {article.paragraphs.map((paragraph, index) => (
+                      <SelectItem key={paragraph.index} value={String(index)}>
+                        第 {index + 1} 段
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+            <button
+              type="button"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+              style={{ background: "var(--reader-accent)" }}
+              disabled={analysisBusy}
+              onClick={() => void runParagraphAnalysis(analysisParagraph)}
+            >
+              {analysisBusy ? (
+                <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <SparklesIcon className="size-3.5" aria-hidden="true" />
+              )}
+              {analysisBusy
+                ? "正在逐句分析句法…"
+                : analysis
+                  ? "重新分析整段"
+                  : "AI 分析整段句法"}
+            </button>
+            {analysisError ? (
+              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-600">
+                {analysisError}
+              </p>
+            ) : null}
+            {analysis ? (
+              <div className="flex flex-col gap-2.5 text-[11px] leading-5">
+                <ParagraphAnalysisBlock label="段落主旨" text={analysis.overview} />
+                <ParagraphAnalysisBlock label="语篇结构" text={analysis.structure} />
+                {analysis.grammarFocus.length > 0 ? (
+                  <div>
+                    <p className="font-medium">语法重点</p>
+                    <ul className="mt-1 flex flex-col gap-1 text-[var(--reader-muted)]">
+                      {analysis.grammarFocus.map((item, index) => (
+                        <li key={index} className="flex gap-1.5">
+                          <span className="text-[var(--reader-accent)]">·</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                <div className="flex flex-col gap-2 border-t border-[var(--reader-border)] pt-2.5">
+                  <p className="font-medium">逐句句法拆解</p>
+                  {analysis.sentences.map((item, index) => (
+                    <div
+                      key={`${item.index}-${index}`}
+                      className="flex flex-col gap-1 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] p-2"
+                    >
+                      <p className="font-serif text-[11px] leading-5">
+                        <span className="mr-1 font-mono text-[10px] text-[var(--reader-accent)]">
+                          {index + 1}.
+                        </span>
+                        {item.english}
+                      </p>
+                      {item.translation ? (
+                        <p className="text-[var(--reader-muted)]" lang="zh">
+                          {item.translation}
+                        </p>
+                      ) : null}
+                      {item.structure ? (
+                        <InfoRow label="句子骨架">{item.structure}</InfoRow>
+                      ) : null}
+                      {item.grammar ? (
+                        <InfoRow label="句法与时态">{item.grammar}</InfoRow>
+                      ) : null}
+                      {item.keyExpressions.length > 0 ? (
+                        <div>
+                          <p className="font-medium">重点表达</p>
+                          <ul className="mt-0.5 flex flex-col gap-0.5 text-[var(--reader-muted)]">
+                            {item.keyExpressions.map((entry, keyIndex) => (
+                              <li key={keyIndex}>
+                                <span className="font-medium text-[var(--reader-text)]">
+                                  {entry.text}
+                                </span>
+                                {entry.note ? `：${entry.note}` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </section>
+
           {sentence ? (
-            <div className="flex flex-col gap-2 border-t border-[var(--reader-border)] pt-3">
+            <div className="flex flex-col gap-2">
               <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--reader-muted)]">
                 当前句
               </p>
@@ -322,7 +500,7 @@ export function ReadingAnalysisPanel({
                 </div>
               ) : null}
               {sentence.grammarNote ? (
-                <InfoRow label="结构">{sentence.grammarNote}</InfoRow>
+                <InfoRow label="句法结构">{sentence.grammarNote}</InfoRow>
               ) : null}
               {sentence.usageNote ? <InfoRow label="用法">{sentence.usageNote}</InfoRow> : null}
             </div>
@@ -508,6 +686,16 @@ function StatRow({
         {icon ? <BookmarkIcon className="size-3 text-[var(--reader-muted)]" /> : null}
         {value}
       </span>
+    </div>
+  )
+}
+
+function ParagraphAnalysisBlock({ label, text }: { label: string; text: string }) {
+  if (!text) return null
+  return (
+    <div>
+      <p className="font-medium">{label}</p>
+      <p className="mt-0.5 text-[var(--reader-muted)]">{text}</p>
     </div>
   )
 }

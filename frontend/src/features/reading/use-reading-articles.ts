@@ -146,6 +146,35 @@ export function useReadingArticles() {
     [imported, status],
   )
 
+  const removeArticles = useCallback(
+    async (articleKeys: readonly string[]) => {
+      const keys = new Set(articleKeys)
+      if (keys.size === 0) {
+        return
+      }
+      const next = imported.filter((article) => !keys.has(article.articleKey))
+      setImported(next)
+      try {
+        saveLocalArticles(next)
+      } catch {
+        toast.error("本机缓存空间不足，删除尚未保存。")
+      }
+      if (status === "authenticated") {
+        const results = await Promise.allSettled(
+          [...keys].map((articleKey) => deleteCloudReadingArticle(articleKey)),
+        )
+        const failed = results.filter(
+          (result) => result.status === "rejected" || result.value === false,
+        ).length
+        if (failed > 0) {
+          toast.error(`${failed} 篇云端删除失败，本机已移除。`)
+        }
+        setCloudAvailable(failed === 0)
+      }
+    },
+    [imported, status],
+  )
+
   const allArticles = useMemo(() => [...builtInReadingArticles, ...imported], [imported])
 
   return {
@@ -156,5 +185,6 @@ export function useReadingArticles() {
     reload,
     addArticles,
     removeArticle,
+    removeArticles,
   }
 }

@@ -180,29 +180,32 @@ export function ReadingQuickImportDialog({
         }
       }}
     >
-      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(820px,calc(100svh-2rem))] overflow-hidden p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b px-6 py-4">
-          <DialogTitle>把「{phrase}」导入表达库</DialogTitle>
-          <DialogDescription>
-            确认下方字段后导入，作为长期记忆保存。来源语篇与原句已自动带入。
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(820px,calc(100svh-2rem))] overflow-hidden p-0 sm:max-w-xl">
+        <DialogHeader className="border-b px-5 py-3.5">
+          <DialogTitle className="text-base">把「{phrase}」导入表达库</DialogTitle>
+          <DialogDescription className="text-xs">
+            确认字段后作为长期记忆保存；来源语篇与原句已自动带入。
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-6 py-5">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
           {!value ? (
-            <div className="flex flex-col gap-4">
-              <Field>
-                <FieldLabel>划选表达</FieldLabel>
-                <div className="flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
-                  <span className="font-medium">{phrase}</span>
-                  <span className="text-xs text-muted-foreground">
-                    来自「{selection.articleKey}」：{selection.sourceSentence}
-                  </span>
-                </div>
-              </Field>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/40 px-3 py-2.5">
+                <p className="text-[11px] text-muted-foreground">来源句</p>
+                <p className="text-sm font-medium">{phrase}</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  来自「{selection.articleKey}」：{selection.sourceSentence}
+                </p>
+              </div>
 
               <div className="flex items-center gap-2">
-                <Button type="button" disabled={generating} onClick={() => void generate()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={generating}
+                  onClick={() => void generate()}
+                >
                   {generating ? (
                     <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
                   ) : (
@@ -227,10 +230,12 @@ export function ReadingQuickImportDialog({
           ) : null}
 
           {value ? (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-4">
               {/* 分类：三个下拉单行并排，语境与类型一眼可辨 */}
               <section className="flex flex-col gap-2">
-                <p className="text-xs font-semibold text-foreground">分类</p>
+                <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
+                  分类
+                </p>
                 <FieldGroup className="grid gap-3 sm:grid-cols-3">
                   <Field>
                     <FieldLabel>场景分类</FieldLabel>
@@ -304,12 +309,14 @@ export function ReadingQuickImportDialog({
 
               {/* 语义：含义与推导并排，推导说明作为注脚 */}
               <section className="flex flex-col gap-2">
-                <p className="text-xs font-semibold text-foreground">语义</p>
+                <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
+                  语义
+                </p>
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel>含义</FieldLabel>
                     <Textarea
-                      rows={3}
+                      rows={2}
                       value={value.meaning ?? ""}
                       onChange={(event) => setField("meaning", event.target.value)}
                     />
@@ -317,7 +324,7 @@ export function ReadingQuickImportDialog({
                   <Field>
                     <FieldLabel>为什么这样表达</FieldLabel>
                     <Textarea
-                      rows={3}
+                      rows={2}
                       value={value.why ?? ""}
                       onChange={(event) => setField("why", event.target.value)}
                     />
@@ -328,7 +335,9 @@ export function ReadingQuickImportDialog({
 
               {/* 例句：主例句与译文并排 */}
               <section className="flex flex-col gap-2">
-                <p className="text-xs font-semibold text-foreground">例句</p>
+                <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
+                  例句
+                </p>
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel>英文例句</FieldLabel>
@@ -352,7 +361,9 @@ export function ReadingQuickImportDialog({
 
               {/* 用法与记忆：可选补充并排 */}
               <section className="flex flex-col gap-2">
-                <p className="text-xs font-semibold text-foreground">用法与记忆</p>
+                <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
+                  用法与记忆
+                </p>
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel>用法</FieldLabel>
@@ -377,7 +388,9 @@ export function ReadingQuickImportDialog({
 
               {/* 来源：整行，带自动带入说明 */}
               <section className="flex flex-col gap-2">
-                <p className="text-xs font-semibold text-foreground">来源</p>
+                <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
+                  来源
+                </p>
                 <Field>
                   <FieldLabel>来源说明</FieldLabel>
                   <Textarea
@@ -442,8 +455,8 @@ export function ReadingQuickImportDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="m-0">
-          <div className="flex flex-1 items-center text-xs text-muted-foreground">
+        <DialogFooter className="m-0 border-t px-5 py-3">
+          <div className="flex flex-1 items-center text-[11px] text-muted-foreground">
             {status === "demo"
               ? "演示模式不写入数据库，仅保存本机副本。"
               : "导入后会先保存到本机，并同步到当前账号的数据库。"}
@@ -451,12 +464,18 @@ export function ReadingQuickImportDialog({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             onClick={() => void generate()}
             disabled={generating || !value}
           >
             {generating ? "生成中" : "重新生成"}
           </Button>
-          <Button type="button" onClick={() => void save()} disabled={!value || saving}>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void save()}
+            disabled={!value || saving}
+          >
             {saving ? (
               <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
             ) : (

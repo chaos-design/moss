@@ -40,7 +40,7 @@ import { cn } from "@/lib/utils"
 type ImportMode = "file" | "json" | "ai"
 
 const levels = [
-  { value: "auto", label: "AI 自选" },
+  { value: "auto", label: "AI 自选（B2+）" },
   { value: "A1", label: "A1" },
   { value: "A2", label: "A2" },
   { value: "B1", label: "B1" },
@@ -79,7 +79,7 @@ export function ReadingImportPanel({
   const [topic, setTopic] = useState("")
   const [aiInput, setAiInput] = useState<"url" | "topic">("topic")
   const [aiUrl, setAiUrl] = useState("")
-  const [level, setLevel] = useState("auto")
+  const [level, setLevel] = useState("B2")
   const [category, setCategory] = useState("auto")
   const [aiStep, setAiStep] = useState<1 | 2 | 3>(1)
   const [generated, setGenerated] = useState<ReadingArticle | null>(null)
@@ -112,7 +112,7 @@ export function ReadingImportPanel({
     setTopic("")
     setAiInput("topic")
     setAiUrl("")
-    setLevel("auto")
+    setLevel("B2")
     setCategory("auto")
     setAiStep(1)
     setGenerated(null)
@@ -188,11 +188,12 @@ export function ReadingImportPanel({
             }
           : article,
       )
-      // 生成成功 → 进入预览/确认步（第 3 步展示预览摘要与确认）。
+      // 生成成功 → 直接衔接预览步，不需要额外的空确认屏。
       setAiStep(3)
     } catch (err) {
       setGenerated(null)
       setError(err instanceof Error ? err.message : "语篇生成失败，请稍后重试。")
+      setAiStep(1)
     } finally {
       setBusy(false)
     }
@@ -225,12 +226,10 @@ export function ReadingImportPanel({
         }
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>导入语篇</DialogTitle>
-          <DialogDescription>
-            上传文本、批量导入结构化数据，或用 AI 生成语篇。
-          </DialogDescription>
+          <DialogDescription>上传文本、批量导入，或用 AI 生成双语语篇。</DialogDescription>
         </DialogHeader>
 
         <Tabs value={mode} onValueChange={(value) => setMode(value as ImportMode)}>
@@ -287,44 +286,41 @@ export function ReadingImportPanel({
             ) : null}
           </TabsContent>
 
-          <TabsContent value="ai" className="mt-4 flex flex-col gap-4">
-            {/* 步骤指示：填入信息 → 生成语篇 → 确认导入 */}
-            <ol className="flex items-center gap-4 text-[11px] text-muted-foreground">
+          <TabsContent value="ai" className="mt-3 flex flex-col gap-3">
+            {/* 步骤连线：节点之间贯通，避免割裂感 */}
+            <ol className="flex items-center text-[11px] text-muted-foreground">
               <StepIndicator
                 index={1}
-                label="填入信息"
+                label="填写信息"
                 active={aiStep === 1}
                 done={aiStep > 1}
               />
+              <StepConnector done={aiStep > 1} />
               <StepIndicator
                 index={2}
-                label="生成语篇"
+                label="AI 生成"
                 active={aiStep === 2}
-                done={aiStep === 3}
+                done={aiStep > 2}
               />
-              <StepIndicator index={3} label="确认导入" active={aiStep === 3} />
+              <StepConnector done={aiStep > 2} />
+              <StepIndicator index={3} label="预览确认" active={aiStep === 3} />
             </ol>
 
             {aiStep === 1 ? (
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs font-medium">导入方式</p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <AiMethodOption
-                      icon={LinkIcon}
-                      title="粘贴链接"
-                      description="从在线文章生成，自动保留来源出处"
-                      active={aiInput === "url"}
-                      onClick={() => setAiInput("url")}
-                    />
-                    <AiMethodOption
-                      icon={TypeIcon}
-                      title="输入主题"
-                      description="AI 按主题写一篇双语阅读语篇"
-                      active={aiInput === "topic"}
-                      onClick={() => setAiInput("topic")}
-                    />
-                  </div>
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1">
+                  <AiMethodOption
+                    icon={LinkIcon}
+                    title="粘贴链接"
+                    active={aiInput === "url"}
+                    onClick={() => setAiInput("url")}
+                  />
+                  <AiMethodOption
+                    icon={TypeIcon}
+                    title="输入主题"
+                    active={aiInput === "topic"}
+                    onClick={() => setAiInput("topic")}
+                  />
                 </div>
 
                 {aiInput === "url" ? (
@@ -335,6 +331,7 @@ export function ReadingImportPanel({
                     <Input
                       id="reading-ai-url"
                       type="url"
+                      className="h-9"
                       placeholder="https://www.bbc.com/..."
                       value={aiUrl}
                       onChange={(event) => setAiUrl(event.target.value)}
@@ -347,116 +344,121 @@ export function ReadingImportPanel({
                     </label>
                     <Input
                       id="reading-ai-topic"
-                      placeholder="例如：在咖啡店点单 / 向邻居借东西 / 医院挂号"
+                      className="h-9"
+                      placeholder="例如：远程办公的沟通礼仪 / 一次城市徒步"
                       value={topic}
                       onChange={(event) => setTopic(event.target.value)}
                     />
                   </div>
                 )}
 
-                <div className="flex flex-col gap-1.5">
-                  <p className="text-xs font-medium">难度与场景</p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        className="text-[11px] text-muted-foreground"
-                        htmlFor="reading-ai-level"
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1">
+                    <label
+                      className="text-[11px] text-muted-foreground"
+                      htmlFor="reading-ai-level"
+                    >
+                      难度
+                    </label>
+                    <Select
+                      value={level}
+                      onValueChange={(value) => setLevel(value ?? "B2")}
+                      items={levels}
+                    >
+                      <SelectTrigger
+                        id="reading-ai-level"
+                        className="h-8 w-full"
+                        aria-label="选择等级"
                       >
-                        难度
-                      </label>
-                      <Select
-                        value={level}
-                        onValueChange={(value) => setLevel(value ?? "auto")}
-                        items={levels}
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {levels.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label
+                      className="text-[11px] text-muted-foreground"
+                      htmlFor="reading-ai-category"
+                    >
+                      场景
+                    </label>
+                    <Select
+                      value={category}
+                      onValueChange={(value) => setCategory(value ?? "auto")}
+                      items={categories}
+                    >
+                      <SelectTrigger
+                        id="reading-ai-category"
+                        className="h-8 w-full"
+                        aria-label="选择场景"
                       >
-                        <SelectTrigger id="reading-ai-level" aria-label="选择等级">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {levels.map((option) => (
-                              <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        className="text-[11px] text-muted-foreground"
-                        htmlFor="reading-ai-category"
-                      >
-                        场景
-                      </label>
-                      <Select
-                        value={category}
-                        onValueChange={(value) => setCategory(value ?? "auto")}
-                        items={categories}
-                      >
-                        <SelectTrigger id="reading-ai-category" aria-label="选择场景">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {categories.map((option) => (
-                              <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {categories.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
+                <p className="text-[11px] text-muted-foreground">
+                  默认 B2 难度，生成 5–7 段、450–700 词的长篇语篇；「AI 自选」也在 B2 以上选题。
+                </p>
               </div>
             ) : null}
 
             {aiStep === 2 ? (
-              <div className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
-                  {aiInput === "url"
-                    ? `将按链接「${aiUrl.trim()}」生成语篇。`
-                    : `将按主题「${topic.trim()}」生成语篇。`}
-                  难度与场景：
-                  {level === "auto" ? "AI 自选" : level} /{" "}
-                  {category === "auto" ? "AI 自选" : category}
+              <div className="flex flex-col items-center gap-3 rounded-lg border bg-muted/30 px-4 py-8 text-center">
+                <LoaderCircleIcon
+                  className="size-5 animate-spin text-primary"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-medium">
+                  正在按「{aiInput === "url" ? aiUrl.trim() : topic.trim()}」生成{" "}
+                  {level === "auto" ? "B2+" : level} 语篇…
                 </p>
-                {busy ? (
-                  <div className="flex flex-col items-center gap-2 rounded-lg border bg-muted/30 px-3 py-8 text-xs text-muted-foreground">
-                    <LoaderCircleIcon className="size-5 animate-spin" aria-hidden="true" />
-                    正在生成语篇（约 10–30 秒）…
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    点「开始生成」后，语篇会在这里展示预览。
-                  </p>
-                )}
+                <div className="h-1 w-full max-w-52 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full w-1/3 animate-pulse rounded-full bg-primary" />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  约 10–30 秒，生成后直接进入预览。
+                </p>
               </div>
             ) : null}
 
             {aiStep === 3 && generated ? (
-              <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3">
+              <div className="flex flex-col gap-2.5 rounded-lg border p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate font-serif text-sm font-semibold">{generated.title}</p>
                   <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
                     生成完成
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   {generated.cefrLevel} · {generated.category} · {generated.paragraphs.length}{" "}
                   段 · 约 {generated.estimatedMinutes} 分钟读
                   {generated.sourceLabel ? ` · 来源 ${generated.sourceLabel}` : ""}
                 </p>
-                <blockquote className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-card px-3 py-2 font-serif text-xs leading-5">
+                <blockquote className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/40 px-3 py-2 font-serif text-xs leading-5">
                   {generated.paragraphs
                     .map((paragraph) => paragraph.sentences.map((s) => s.english).join(" "))
                     .join("\n\n")}
                 </blockquote>
                 <p className="text-[11px] text-muted-foreground">
-                  确认无误后点「确认导入」；不满意可回到第 1 步改参数重新生成。
+                  确认无误点「确认导入」；不满意可「重新生成」。
                 </p>
               </div>
             ) : null}
@@ -493,10 +495,11 @@ export function ReadingImportPanel({
                   }
                   setError("")
                   setAiStep(2)
+                  void handleGenerate()
                 }}
               >
-                下一步：生成语篇
-                <SparklesIcon data-icon="inline-end" />
+                <SparklesIcon data-icon="inline-start" />
+                生成语篇
               </Button>
             </>
           ) : mode === "ai" && aiStep === 2 ? (
@@ -508,15 +511,11 @@ export function ReadingImportPanel({
                 onClick={() => setAiStep(1)}
               >
                 <RotateCcwIcon data-icon="inline-start" />
-                上一步
+                返回修改
               </Button>
-              <Button type="button" onClick={() => void handleGenerate()} disabled={busy}>
-                {busy ? (
-                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-                ) : (
-                  <SparklesIcon data-icon="inline-start" />
-                )}
-                {busy ? "正在生成语篇（约 10–30 秒）" : "开始生成"}
+              <Button type="button" disabled>
+                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                正在生成…
               </Button>
             </>
           ) : mode === "ai" && aiStep === 3 ? (
@@ -531,7 +530,7 @@ export function ReadingImportPanel({
                 }}
               >
                 <RotateCcwIcon data-icon="inline-start" />
-                重新输入
+                改参数
               </Button>
               <Button
                 type="button"
@@ -539,13 +538,11 @@ export function ReadingImportPanel({
                 disabled={busy}
                 onClick={() => {
                   setGenerated(null)
+                  setAiStep(2)
                   void handleGenerate()
                 }}
               >
-                <LoaderCircleIcon
-                  data-icon="inline-start"
-                  className={busy ? "animate-spin" : "opacity-0"}
-                />
+                <RotateCcwIcon data-icon="inline-start" />
                 重新生成
               </Button>
               <Button
@@ -603,13 +600,11 @@ function Preview({ article }: { article: ReadingArticle }) {
 function AiMethodOption({
   icon: Icon,
   title,
-  description,
   active,
   onClick,
 }: {
   icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>
   title: string
-  description: string
   active: boolean
   onClick: () => void
 }) {
@@ -619,18 +614,24 @@ function AiMethodOption({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
+        "flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors",
         active
-          ? "border-primary bg-primary/5"
-          : "border-border bg-card hover:border-primary/40",
+          ? "bg-card text-foreground shadow-xs"
+          : "text-muted-foreground hover:text-foreground",
       )}
     >
-      <span className="flex items-center gap-1.5 text-sm font-medium">
-        <Icon className={cn("size-4", active ? "text-primary" : "text-muted-foreground")} />
-        {title}
-      </span>
-      <span className="text-[11px] leading-4 text-muted-foreground">{description}</span>
+      <Icon className={cn("size-3.5", active ? "text-primary" : "text-muted-foreground")} />
+      {title}
     </button>
+  )
+}
+
+function StepConnector({ done }: { done: boolean }) {
+  return (
+    <li
+      aria-hidden="true"
+      className={cn("mx-1.5 h-px flex-1", done ? "bg-primary" : "bg-border")}
+    />
   )
 }
 

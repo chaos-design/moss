@@ -479,8 +479,13 @@ function PeekedWordCard({
       note={note}
       source={anchor ? "阅读语篇正文" : ""}
       anchor={anchor}
+      paragraphIndex={paragraphIndex}
       onImport={() => {
         onImportPhrase(phrase, sentence, paragraphIndex)
+        onClose()
+      }}
+      onAnalyze={() => {
+        wordCard.onAnalyze(paragraphIndex)
         onClose()
       }}
       onClose={onClose}

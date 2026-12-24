@@ -19,28 +19,28 @@ export function normalizeReadingGenerationRequest(input: ReadingGenerationReques
   const topic = input.topic.normalize("NFKC").replace(/\s+/g, " ").trim()
   return {
     topic: topic.slice(0, readingGenerationTopicLimit),
-    // cefrLevel === "auto" 时交给模型自选；否则必须命中枚举，缺省 B1。
+    // cefrLevel === "auto" 时交给模型在 B2+ 内自选；否则必须命中枚举，缺省 B2。
     cefrLevel:
       input.cefrLevel === cefrLevelAuto
         ? cefrLevelAuto
         : cefrLevels.includes(input.cefrLevel)
           ? input.cefrLevel
-          : "B1",
+          : "B2",
     category: input.category.trim().slice(0, 40) || "通用",
   }
 }
 
-const levels = ["A1", "A2", "B1", "B2", "C1", "C2"].join("、")
-
-const systemPrompt = `You build a short bilingual reading article for a Chinese learner of English. Return ONLY one JSON object, no prose and no code fences, with exactly these fields:
+const systemPrompt = `You build a substantial bilingual reading article for a Chinese learner of English. Return ONLY one JSON object, no prose and no code fences, with exactly these fields:
 articleKey, title, source, cefrLevel, category, tags, summary, paragraphs, estimatedMinutes.
 Rules:
 - articleKey: stable lowercase slug derived from the topic, 3-40 chars, letters/digits/hyphens only; prefix "ai-" .
 - source must be "imported".
-- cefrLevel must be one of: ${levels}.
+- cefrLevel must be one of: B2, C1, C2 (B2 or above only).
 - category, tags, summary are Simplified Chinese. tags is an array of 2-3 short strings.
-- paragraphs is an array of 3-5 objects {index, english, chinese, sentences}.
-- each sentences entry is {index, english, chinese, vocabulary, grammarNote, usageNote}; index starts at 0 and is unique across the whole article; vocabulary is an array of {text, note} with Simplified Chinese notes; grammarNote and usageNote are optional Simplified Chinese strings.
+- paragraphs is an array of 5-7 objects {index, english, chinese, sentences}.
+- each paragraph has 4-6 sentences and 70-120 English words; the whole article must contain 450-700 English words with a clear beginning, development and conclusion, not a short notice or dialogue snippet.
+- each sentences entry is {index, english, chinese, vocabulary, grammarNote, usageNote}; index starts at 0 and is unique across the whole article; vocabulary is an array of {text, note} with Simplified Chinese notes (2-3 useful phrases or words per sentence); grammarNote and usageNote are Simplified Chinese strings explaining sentence structure, tense, clause or usage.
+- Use rich, natural, connected prose with subordinate clauses, non-finite verbs and cohesive devices appropriate to the chosen level.
 - english/chinese in each sentence must correspond; each english sentence is complete with terminal punctuation.
 - Do not add clientId, id, createdAt, updatedAt or extra fields.`
 
@@ -48,8 +48,8 @@ export function createReadingGenerationMessages(input: ReadingGenerationRequest)
   const normalized = normalizeReadingGenerationRequest(input)
   const levelDirective =
     normalized.cefrLevel === cefrLevelAuto
-      ? `Pick the most suitable CEFR level among ${levels} for this topic, and set cefrLevel accordingly.`
-      : `The article must be written at level ${normalized.cefrLevel}.`
+      ? `Pick B2, C1 or C2 according to the topic and set cefrLevel accordingly; never write below B2.`
+      : `The article must be written at level ${normalized.cefrLevel} (B2 or above).`
   const categoryDirective =
     normalized.category === cefrLevelAuto
       ? `Pick a fitting Chinese category (e.g. 生活、职场、旅行、校园、社交、健康、通用) and set it.`
@@ -107,10 +107,14 @@ function articleRelevanceScore(
   if (article.category === category) {
     score += 2
   }
-  // auto 时不按难度加分，让模型/匹配自选。
-  if (cefrLevel !== cefrLevelAuto) {
+  // auto 时在 B2+ 语篇中优先匹配；否则按目标难度距离加分。
+  if (cefrLevel === cefrLevelAuto) {
+    if (cefrOrder.indexOf(article.cefrLevel as (typeof cefrOrder)[number]) >= 2) {
+      score += 2
+    }
+  } else {
     const levelGap = Math.abs(
-      cefrOrder.indexOf(article.cefrLevel) -
+      cefrOrder.indexOf(article.cefrLevel as (typeof cefrOrder)[number]) -
         cefrOrder.indexOf(cefrLevel as (typeof cefrOrder)[number]),
     )
     score += Math.max(0, 3 - levelGap)

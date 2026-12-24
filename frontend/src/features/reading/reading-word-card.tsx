@@ -1,13 +1,13 @@
 "use client"
 
-import { FileUpIcon, Square, Volume2Icon, XIcon } from "lucide-react"
+import { FileUpIcon, SparklesIcon, Square, Volume2Icon, XIcon } from "lucide-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { lookupReaderDictionary } from "@/lib/reader-dictionary"
 import type { ReadingSentence } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
-/** 浮窗能力注入：正文视图只传数据，动作（快速导入/语音）由工作区接线。 */
+/** 浮窗能力注入：正文视图只传数据，动作（快速导入/语音/句法分析）由工作区接线。 */
 export type WordCardSpeech = {
   /** 从词组浮窗快速导入表达库，来源句随导入带入。 */
   onImport: (phrase: string, sentence: ReadingSentence, paragraphIndex: number) => void
@@ -17,19 +17,23 @@ export type WordCardSpeech = {
   stopSpeaking: () => void
   /** 是否正在朗读。 */
   speaking: boolean
+  /** 打开指定段落的整段 AI 句法分析。 */
+  onAnalyze: (paragraphIndex: number) => void
 }
 
 /**
  * 词组浮窗：单一实例，fixed 定位经 portal 挂到 body（z-50），不被右侧面板 /
- * 滚动容器裁剪。位置按锚点词自适应——上方空间不足时翻转到下方，左右夹取到
- * 视口内。功能：快速导入表达库（来源句随导入带入）、语音、关闭。
+ * 滚动容器裁剪。位置按锚点词自适应，左右夹取到视口内；宽度固定充足且所有
+ * 标签/按钮 shrink-0、释义 flex-1 换行，避免内容被挤压成竖条。
  */
 export function ReadingWordCard({
   phrase,
   note,
   source,
   anchor,
+  paragraphIndex,
   onImport,
+  onAnalyze,
   onClose,
   speak,
   stopSpeaking,
@@ -40,8 +44,12 @@ export function ReadingWordCard({
   source: string
   /** 锚点词按钮的视口 rect（点击时快照）。 */
   anchor: DOMRect
+  /** 锚点所在段落序号，供整段句法分析使用。 */
+  paragraphIndex: number
   /** 快速导入表达库：来源句与段落随导入带入。 */
   onImport: () => void
+  /** 整段 AI 句法分析。 */
+  onAnalyze?: (paragraphIndex: number) => void
   onClose: () => void
   speak: () => void
   stopSpeaking: () => void
@@ -82,39 +90,38 @@ export function ReadingWordCard({
   }, [onClose])
 
   const entry = lookupReaderDictionary(phrase)
-  const senses = entry?.senses ?? (note ? [{ pos: "词", meaning: note }] : [])
+  const senses = entry?.senses ?? (note ? [{ pos: "释义", meaning: note }] : [])
 
   return createPortal(
     <div
       ref={cardRef}
       data-reader-card=""
       className={cn(
-        "reader-root reader-word-card fixed z-50 hidden flex-col gap-2 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
+        "reader-root reader-word-card fixed z-50 hidden flex-col gap-2.5 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3.5 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
         pos && "flex",
       )}
       style={{
         top: pos?.top,
         left: pos?.left,
-        width: "min(288px, calc(100vw - 16px))",
+        width: "min(360px, calc(100vw - 16px))",
       }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0 flex-1 truncate text-base font-semibold text-[var(--reader-text)]">
+      <div className="flex items-start justify-between gap-3">
+        <span className="min-w-0 flex-1 break-words text-base font-semibold leading-6 text-[var(--reader-text)]">
           {phrase}
         </span>
         <div className="flex shrink-0 items-center gap-0.5">
-          <CardActionButton ariaLabel="快速导入" onClick={onImport}>
-            <FileUpIcon className="size-3.5 text-[var(--reader-muted)]" />
-          </CardActionButton>
           <CardActionButton ariaLabel="关闭" onClick={onClose}>
-            <XIcon className="size-3.5 text-[var(--reader-muted)]" />
+            <XIcon className="size-4 text-[var(--reader-muted)]" />
           </CardActionButton>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 text-[11px] text-[var(--reader-muted)]">
-        <span className="rounded-sm bg-[var(--reader-surface-2)] px-1 py-px font-sans">us</span>
-        <span className="font-sans">{entry?.phonetic ?? ""}</span>
+      <div className="flex items-center gap-2 text-[11px] text-[var(--reader-muted)]">
+        <span className="shrink-0 whitespace-nowrap rounded-sm bg-[var(--reader-surface-2)] px-1.5 py-0.5 font-sans">
+          us
+        </span>
+        <span className="min-w-0 flex-1 truncate font-sans">{entry?.phonetic ?? ""}</span>
         <CardActionButton
           ariaLabel={speaking ? "停止朗读" : "朗读"}
           active={speaking}
@@ -125,24 +132,53 @@ export function ReadingWordCard({
       </div>
 
       {senses.length > 0 ? (
-        <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-2">
+        <div className="flex flex-col gap-1.5 border-t border-[var(--reader-border)] pt-2.5">
           {senses.map((sense, index) => (
-            <div key={index} className="flex gap-1.5 text-[11px] leading-4">
-              <span className="shrink-0 rounded-sm bg-[var(--reader-surface-2)] px-1 font-sans text-[10px] text-[var(--reader-muted)]">
+            <div key={index} className="flex items-start gap-2">
+              <span className="shrink-0 whitespace-nowrap rounded-sm bg-[var(--reader-surface-2)] px-1.5 py-0.5 font-sans text-[10px] leading-4 text-[var(--reader-muted)]">
                 {sense.pos}
               </span>
-              <span className="text-[var(--reader-text)]">{sense.meaning}</span>
+              <span className="min-w-0 flex-1 break-words text-xs leading-5 text-[var(--reader-text)]">
+                {sense.meaning}
+              </span>
             </div>
           ))}
         </div>
       ) : null}
 
       {entry?.example ? (
-        <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-2 text-[11px] leading-4">
+        <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-2.5 text-[11px] leading-5">
           <span className="font-serif italic text-[var(--reader-text)]">{entry.example}</span>
           <span className="text-[var(--reader-muted)]">{entry.exampleTranslation}</span>
         </div>
       ) : null}
+
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--reader-border)] pt-2.5">
+        <button
+          type="button"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[var(--reader-text)] transition-colors hover:bg-[var(--reader-surface-2)]"
+          onClick={(event) => {
+            event.stopPropagation()
+            onImport()
+          }}
+        >
+          <FileUpIcon className="size-3.5" aria-hidden="true" />
+          导入表达库
+        </button>
+        {onAnalyze ? (
+          <button
+            type="button"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface-2)]"
+            onClick={(event) => {
+              event.stopPropagation()
+              onAnalyze?.(paragraphIndex)
+            }}
+          >
+            <SparklesIcon className="size-3.5" aria-hidden="true" />
+            整段句法分析
+          </button>
+        ) : null}
+      </div>
 
       <span className="sr-only">来源：{source}</span>
     </div>,
@@ -169,7 +205,7 @@ function CardActionButton({
       aria-label={ariaLabel}
       aria-pressed={pressed}
       className={cn(
-        "rounded p-0.5 transition-colors hover:bg-[var(--reader-surface-2)]",
+        "flex size-7 shrink-0 items-center justify-center rounded p-0.5 transition-colors hover:bg-[var(--reader-surface-2)]",
         active && "bg-[var(--reader-accent-soft)]",
       )}
       onClick={(event) => {

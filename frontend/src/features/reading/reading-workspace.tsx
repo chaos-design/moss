@@ -35,6 +35,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const [selectedWord, setSelectedWord] = useState("")
   const [selectedSentence, setSelectedSentence] = useState<ReadingSentence | null>(null)
   const [selectedParagraphIndex, setSelectedParagraphIndex] = useState(0)
+  const [analysisTrigger, setAnalysisTrigger] = useState(0)
   // 词组浮窗的快速导入：独立于面板的 importPhrase，来源句/段落随导入带入。
   const [cardImport, setCardImport] = useState<{
     phrase: string
@@ -94,6 +95,11 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     },
     stopSpeaking: () => stop(),
     speaking: playbackState === "playing" || playbackState === "loading",
+    onAnalyze: (paragraphIndex) => {
+      setSelectedParagraphIndex(paragraphIndex)
+      setPanelTab("sentences")
+      setAnalysisTrigger((token) => token + 1)
+    },
   }
 
   return (
@@ -163,6 +169,8 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           wordNotes={wordNotes}
           panelTabs={panelTabs}
           showTranslation={prefs.showTranslation}
+          analysisParagraphIndex={selectedParagraphIndex}
+          analysisTrigger={analysisTrigger}
         />
       </div>
     </div>

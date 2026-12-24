@@ -114,8 +114,19 @@ describe("reading generation", () => {
       category: "",
     })
     expect(messages[1].content).toContain("coffee shop")
-    expect(messages[1].content).toContain("B1")
+    expect(messages[1].content).toContain("B2")
     expect(messages[1].content).toContain("通用")
+    expect(messages[0].content).toContain("450-700 English words")
+  })
+
+  it("keeps auto level selection at B2 or above", () => {
+    const messages = createReadingGenerationMessages({
+      topic: "remote work",
+      cefrLevel: "auto",
+      category: "auto",
+    })
+    expect(messages[1].content).toContain("never write below B2")
+    expect(messages[1].content).toContain("Pick B2, C1 or C2")
   })
 
   it("parses fenced JSON generation output", () => {
