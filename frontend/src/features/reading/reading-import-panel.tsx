@@ -5,11 +5,13 @@ import {
   CheckIcon,
   FileSpreadsheetIcon,
   FileUpIcon,
+  LinkIcon,
   LoaderCircleIcon,
   RotateCcwIcon,
   SparklesIcon,
+  TypeIcon,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { type ComponentType, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -79,6 +81,7 @@ export function ReadingImportPanel({
   const [aiUrl, setAiUrl] = useState("")
   const [level, setLevel] = useState("auto")
   const [category, setCategory] = useState("auto")
+  const [aiStep, setAiStep] = useState<1 | 2 | 3>(1)
   const [generated, setGenerated] = useState<ReadingArticle | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -111,6 +114,7 @@ export function ReadingImportPanel({
     setAiUrl("")
     setLevel("auto")
     setCategory("auto")
+    setAiStep(1)
     setGenerated(null)
     setError("")
   }
@@ -184,6 +188,8 @@ export function ReadingImportPanel({
             }
           : article,
       )
+      // 生成成功 → 进入预览/确认步（第 3 步展示预览摘要与确认）。
+      setAiStep(3)
     } catch (err) {
       setGenerated(null)
       setError(err instanceof Error ? err.message : "语篇生成失败，请稍后重试。")
@@ -282,182 +288,176 @@ export function ReadingImportPanel({
           </TabsContent>
 
           <TabsContent value="ai" className="mt-4 flex flex-col gap-4">
-            {/* 步骤指示：填入信息 → 生成预览 → 确认导入 */}
-            <ol className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <StepIndicator index={1} label="填入信息" active />
+            {/* 步骤指示：填入信息 → 生成语篇 → 确认导入 */}
+            <ol className="flex items-center gap-4 text-[11px] text-muted-foreground">
+              <StepIndicator
+                index={1}
+                label="填入信息"
+                active={aiStep === 1}
+                done={aiStep > 1}
+              />
               <StepIndicator
                 index={2}
-                label="生成预览"
-                active={Boolean(generated)}
-                done={Boolean(generated)}
+                label="生成语篇"
+                active={aiStep === 2}
+                done={aiStep === 3}
               />
-              <StepIndicator
-                index={3}
-                label="确认导入"
-                active={Boolean(generated)}
-                done={false}
-              />
+              <StepIndicator index={3} label="确认导入" active={aiStep === 3} />
             </ol>
 
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant={aiInput === "url" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setAiInput("url")}
-              >
-                粘贴链接
-              </Button>
-              <Button
-                type="button"
-                variant={aiInput === "topic" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setAiInput("topic")}
-              >
-                输入主题
-              </Button>
-            </div>
+            {aiStep === 1 ? (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-medium">导入方式</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <AiMethodOption
+                      icon={LinkIcon}
+                      title="粘贴链接"
+                      description="从在线文章生成，自动保留来源出处"
+                      active={aiInput === "url"}
+                      onClick={() => setAiInput("url")}
+                    />
+                    <AiMethodOption
+                      icon={TypeIcon}
+                      title="输入主题"
+                      description="AI 按主题写一篇双语阅读语篇"
+                      active={aiInput === "topic"}
+                      onClick={() => setAiInput("topic")}
+                    />
+                  </div>
+                </div>
 
-            {aiInput === "url" ? (
-              <div className="flex flex-col gap-2">
-                <label className="text-xs font-medium" htmlFor="reading-ai-url">
-                  文章链接
-                </label>
-                <Input
-                  id="reading-ai-url"
-                  type="url"
-                  placeholder="https://www.bbc.com/..."
-                  value={aiUrl}
-                  onChange={(event) => setAiUrl(event.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  将按链接主题生成语篇，并自动标记为外部来源、保留链接出处。
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <label className="text-xs font-medium" htmlFor="reading-ai-topic">
-                  主题
-                </label>
-                <Input
-                  id="reading-ai-topic"
-                  placeholder="例如：在咖啡店点单 / 向邻居借东西 / 医院挂号"
-                  value={topic}
-                  onChange={(event) => setTopic(event.target.value)}
-                />
-              </div>
-            )}
+                {aiInput === "url" ? (
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium" htmlFor="reading-ai-url">
+                      文章链接
+                    </label>
+                    <Input
+                      id="reading-ai-url"
+                      type="url"
+                      placeholder="https://www.bbc.com/..."
+                      value={aiUrl}
+                      onChange={(event) => setAiUrl(event.target.value)}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium" htmlFor="reading-ai-topic">
+                      语篇主题
+                    </label>
+                    <Input
+                      id="reading-ai-topic"
+                      placeholder="例如：在咖啡店点单 / 向邻居借东西 / 医院挂号"
+                      value={topic}
+                      onChange={(event) => setTopic(event.target.value)}
+                    />
+                  </div>
+                )}
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-medium">难度</span>
-                <Select
-                  value={level}
-                  onValueChange={(value) => setLevel(value ?? "auto")}
-                  items={levels}
-                >
-                  <SelectTrigger
-                    id="reading-ai-level"
-                    className="h-8 w-24"
-                    aria-label="选择等级"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {levels.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-medium">场景</span>
-                <Select
-                  value={category}
-                  onValueChange={(value) => setCategory(value ?? "auto")}
-                  items={categories}
-                >
-                  <SelectTrigger
-                    id="reading-ai-category"
-                    className="h-8 w-28"
-                    aria-label="选择场景"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {categories.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              onClick={() => void handleGenerate()}
-              disabled={busy || (aiInput === "url" ? !aiUrl.trim() : !topic.trim())}
-            >
-              {busy ? (
-                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-              ) : (
-                <SparklesIcon data-icon="inline-start" />
-              )}
-              {busy ? "正在生成语篇（约 10–30 秒）" : "生成语篇"}
-            </Button>
-
-            {busy ? (
-              <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 px-3 py-4 text-xs text-muted-foreground">
-                <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
-                {aiInput === "url"
-                  ? "正在按链接主题生成语篇，生成后会自动展开预览。"
-                  : `正在按「${topic.trim()}」生成语篇，难度与场景由 AI 自选，生成后会自动展开预览。`}
+                <div className="flex flex-col gap-1.5">
+                  <p className="text-xs font-medium">难度与场景</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-[11px] text-muted-foreground"
+                        htmlFor="reading-ai-level"
+                      >
+                        难度
+                      </label>
+                      <Select
+                        value={level}
+                        onValueChange={(value) => setLevel(value ?? "auto")}
+                        items={levels}
+                      >
+                        <SelectTrigger id="reading-ai-level" aria-label="选择等级">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {levels.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-[11px] text-muted-foreground"
+                        htmlFor="reading-ai-category"
+                      >
+                        场景
+                      </label>
+                      <Select
+                        value={category}
+                        onValueChange={(value) => setCategory(value ?? "auto")}
+                        items={categories}
+                      >
+                        <SelectTrigger id="reading-ai-category" aria-label="选择场景">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {categories.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
               </div>
             ) : null}
 
-            {generated ? (
+            {aiStep === 2 ? (
+              <div className="flex flex-col gap-3">
+                <p className="text-xs text-muted-foreground">
+                  {aiInput === "url"
+                    ? `将按链接「${aiUrl.trim()}」生成语篇。`
+                    : `将按主题「${topic.trim()}」生成语篇。`}
+                  难度与场景：
+                  {level === "auto" ? "AI 自选" : level} /{" "}
+                  {category === "auto" ? "AI 自选" : category}
+                </p>
+                {busy ? (
+                  <div className="flex flex-col items-center gap-2 rounded-lg border bg-muted/30 px-3 py-8 text-xs text-muted-foreground">
+                    <LoaderCircleIcon className="size-5 animate-spin" aria-hidden="true" />
+                    正在生成语篇（约 10–30 秒）…
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    点「开始生成」后，语篇会在这里展示预览。
+                  </p>
+                )}
+              </div>
+            ) : null}
+
+            {aiStep === 3 && generated ? (
               <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate font-serif text-sm font-semibold">{generated.title}</p>
                   <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
-                    生成预览
+                    生成完成
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {generated.cefrLevel} · {generated.category} · {generated.paragraphs.length}{" "}
                   段 · 约 {generated.estimatedMinutes} 分钟读
+                  {generated.sourceLabel ? ` · 来源 ${generated.sourceLabel}` : ""}
                 </p>
-                <blockquote className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md bg-card px-3 py-2 font-serif text-xs leading-5">
+                <blockquote className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-card px-3 py-2 font-serif text-xs leading-5">
                   {generated.paragraphs
-                    .slice(0, 2)
                     .map((paragraph) => paragraph.sentences.map((s) => s.english).join(" "))
                     .join("\n\n")}
                 </blockquote>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] text-muted-foreground">
-                    不满意可重新生成或改参数；满意就点「确认导入」。
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => {
-                      setGenerated(null)
-                    }}
-                  >
-                    <RotateCcwIcon data-icon="inline-start" />
-                    重新输入
-                  </Button>
-                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  确认无误后点「确认导入」；不满意可回到第 1 步改参数重新生成。
+                </p>
               </div>
             ) : null}
           </TabsContent>
@@ -470,26 +470,117 @@ export function ReadingImportPanel({
         ) : null}
 
         <DialogFooter className="gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
-            取消
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void handleConfirm()}
-            disabled={effectiveArticles.length === 0 || busy}
-          >
-            {busy ? (
-              <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <FileSpreadsheetIcon data-icon="inline-start" />
-            )}
-            确认导入 {effectiveArticles.length > 0 ? effectiveArticles.length : ""}
-          </Button>
+          {mode === "ai" && aiStep === 1 ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={busy}
+              >
+                取消
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  if (aiInput === "url" && !aiUrl.trim()) {
+                    setError("请先粘贴文章链接。")
+                    return
+                  }
+                  if (aiInput === "topic" && !topic.trim()) {
+                    setError("请先输入语篇主题。")
+                    return
+                  }
+                  setError("")
+                  setAiStep(2)
+                }}
+              >
+                下一步：生成语篇
+                <SparklesIcon data-icon="inline-end" />
+              </Button>
+            </>
+          ) : mode === "ai" && aiStep === 2 ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setAiStep(1)}
+              >
+                <RotateCcwIcon data-icon="inline-start" />
+                上一步
+              </Button>
+              <Button type="button" onClick={() => void handleGenerate()} disabled={busy}>
+                {busy ? (
+                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <SparklesIcon data-icon="inline-start" />
+                )}
+                {busy ? "正在生成语篇（约 10–30 秒）" : "开始生成"}
+              </Button>
+            </>
+          ) : mode === "ai" && aiStep === 3 ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setGenerated(null)
+                  setAiStep(1)
+                }}
+              >
+                <RotateCcwIcon data-icon="inline-start" />
+                重新输入
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setGenerated(null)
+                  void handleGenerate()
+                }}
+              >
+                <LoaderCircleIcon
+                  data-icon="inline-start"
+                  className={busy ? "animate-spin" : "opacity-0"}
+                />
+                重新生成
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleConfirm()}
+                disabled={effectiveArticles.length === 0 || busy}
+              >
+                <CheckIcon data-icon="inline-start" />
+                确认导入
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={busy}
+              >
+                取消
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleConfirm()}
+                disabled={effectiveArticles.length === 0 || busy}
+              >
+                {busy ? (
+                  <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <FileSpreadsheetIcon data-icon="inline-start" />
+                )}
+                确认导入 {effectiveArticles.length > 0 ? effectiveArticles.length : ""}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -506,6 +597,40 @@ function Preview({ article }: { article: ReadingArticle }) {
         {article.sourceLabel ? ` · 来源 ${article.sourceLabel}` : ""}
       </p>
     </div>
+  )
+}
+
+function AiMethodOption({
+  icon: Icon,
+  title,
+  description,
+  active,
+  onClick,
+}: {
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>
+  title: string
+  description: string
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
+        active
+          ? "border-primary bg-primary/5"
+          : "border-border bg-card hover:border-primary/40",
+      )}
+    >
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        <Icon className={cn("size-4", active ? "text-primary" : "text-muted-foreground")} />
+        {title}
+      </span>
+      <span className="text-[11px] leading-4 text-muted-foreground">{description}</span>
+    </button>
   )
 }
 
