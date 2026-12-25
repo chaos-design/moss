@@ -232,3 +232,85 @@
     animation: none;
   }
 }
+
+/* 阅读器：配色直接映射到应用主题 token，随 .dark 深浅自动切换，不再单独设阅读器主题。 */
+.reader-root {
+  --reader-bg: var(--background);
+  --reader-surface: var(--card);
+  --reader-surface-2: var(--secondary);
+  --reader-border: var(--border);
+  --reader-text: var(--foreground);
+  --reader-muted: var(--muted-foreground);
+  --reader-faint: var(--muted-foreground);
+  --reader-accent: var(--primary);
+  --reader-accent-soft: color-mix(in srgb, var(--primary) 16%, transparent);
+  --reader-green: var(--chart-2);
+  --reader-wavy: var(--chart-3);
+  --reader-highlight: color-mix(in srgb, var(--chart-3) 28%, transparent);
+  --reader-highlight-strong: color-mix(in srgb, var(--chart-3) 46%, transparent);
+  --reader-vocab-underline: color-mix(in srgb, var(--chart-2) 65%, transparent);
+  --reader-selected: color-mix(in srgb, var(--chart-3) 40%, transparent);
+  --reader-red: var(--destructive);
+  background: var(--reader-bg);
+  color: var(--reader-text);
+}
+
+.reader-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--reader-border) transparent;
+}
+
+.reader-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.reader-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--reader-border);
+  border-radius: 999px;
+}
+
+.reader-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes reader-skeleton-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.reader-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--foreground) 6%, transparent) 50%,
+    transparent 100%
+  );
+  animation: reader-skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+.reader-justify {
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.reader-dropcap::first-letter {
+  float: left;
+  margin: 0.07em 0.12em 0 0;
+  font-size: 3.4em;
+  line-height: 0.82;
+  font-weight: 400;
+}
+
+/* 窄屏触摸设备没有 hover，正文词卡改为点击后在侧栏展示，避免遮挡正文。 */
+@media (max-width: 640px) {
+  .reader-word-card {
+    display: none;
+  }
+}

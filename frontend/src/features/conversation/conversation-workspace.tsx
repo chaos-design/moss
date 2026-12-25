@@ -347,7 +347,10 @@ export function ConversationWorkspace({
       router.replace(`/workspace/conversation?scene=${encodeURIComponent(lastSceneId)}`)
       return
     }
-    saveLastConversationScene(scene.id)
+    // 自定义对话（?custom=1）只是临时模式，不占用「上次场景」记录。
+    if (scene.id !== "custom") {
+      saveLastConversationScene(scene.id)
+    }
     setSceneResolved(true)
   }, [restoreLastScene, router, scene.id])
 

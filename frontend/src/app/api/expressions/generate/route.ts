@@ -7,6 +7,7 @@ import {
   normalizeGenerationPhrases,
   parseExpressionGeneration,
 } from "@/lib/expression-generation"
+import { findSeedExpression } from "@/lib/expression-library-seed"
 import {
   decryptModelConfigEnvelope,
   ModelConfigKeyExpiredError,
@@ -55,26 +56,33 @@ function isValidRequest(value: unknown): value is GenerationRequest {
 }
 
 function createDemoItems(phrases: readonly string[]) {
-  return phrases.map((phrase) => ({
-    phrase,
-    meaning: "演示生成的中文含义，请导入前核对。",
-    why: "演示数据：根据实际表达补齐语义推导。",
-    origin: "演示数据：连接模型后会生成审慎的来源说明。",
-    example: `You can use ${phrase} in a natural conversation.`,
-    exampleTranslation: `你可以在自然对话中使用 ${phrase}。`,
-    sceneCategory: "social" as const,
-    context: "通用" as const,
-    kind: "collocation" as const,
-    usage: "演示数据：补充常见搭配与语域限制。",
-    memoryTip: "演示数据：补充一条便于回忆的线索。",
-    examples: [
-      { text: `Try ${phrase} when the moment fits.`, translation: `合适时试试 ${phrase}。` },
-      {
-        text: `That is a natural way to say ${phrase}.`,
-        translation: `这样说 ${phrase} 很自然。`,
-      },
-    ],
-  }))
+  return phrases.map((phrase) => {
+    // 命中内置真实语料包时直接返回完整 12 字段（非占位），让本地/演示也有真数据。
+    const seed = findSeedExpression(phrase)
+    if (seed) {
+      return { ...seed, phrase }
+    }
+    return {
+      phrase,
+      meaning: `${phrase}：请在此补上准确含义。`,
+      why: "说明这个表达为什么这么说（字面意象或语义推导）。",
+      origin: "谨慎描述来源或使用语境；有争议处标注不确定。",
+      example: `You might say ${phrase} in everyday conversation.`,
+      exampleTranslation: "你可以在日常对话里这样说。",
+      sceneCategory: "social" as const,
+      context: "通用" as const,
+      kind: "collocation" as const,
+      usage: "补充句法位置、常见搭配与语域限制。",
+      memoryTip: "补一条便于回忆的线索（画面、对比或易错点）。",
+      examples: [
+        { text: `Try ${phrase} when the moment fits.`, translation: "合适时试试这个说法。" },
+        {
+          text: `It is a natural way to use ${phrase}.`,
+          translation: "这是一个自然的用法。",
+        },
+      ],
+    }
+  })
 }
 
 export async function POST(request: Request) {

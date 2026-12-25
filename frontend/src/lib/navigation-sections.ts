@@ -1,6 +1,7 @@
 import {
   AudioLinesIcon,
   BookOpenCheckIcon,
+  BookOpenTextIcon,
   BrainCircuitIcon,
   CalendarSyncIcon,
   ChartNoAxesCombinedIcon,
@@ -27,6 +28,7 @@ export const navigationSections = [
     label: "学习路径",
     items: [
       { href: "/workspace/map", label: "Learning Map", icon: MapIcon },
+      { href: "/workspace/reading", label: "在线阅读", icon: BookOpenTextIcon },
       { href: "/workspace/scenes", label: "场景库", icon: CompassIcon },
       { href: "/workspace/expressions", label: "地道表达", icon: LibraryBigIcon },
       { href: "/workspace/review", label: "智能复习", icon: CalendarSyncIcon },
