@@ -71,6 +71,7 @@ export function ReadingArticleList() {
   const [levels, setLevels] = useState<string[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [importOpen, setImportOpen] = useState(false)
+  const [batchMode, setBatchMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
   const [deleteTarget, setDeleteTarget] = useState<{ keys: string[]; title: string } | null>(
     null,
@@ -306,6 +307,23 @@ export function ReadingArticleList() {
             )}
             {articles.length}
           </span>
+          <Button
+            type="button"
+            variant={batchMode ? "default" : "outline"}
+            size="sm"
+            aria-pressed={batchMode}
+            onClick={() => {
+              setBatchMode((current) => {
+                if (current) {
+                  setSelectedKeys([])
+                }
+                return !current
+              })
+            }}
+          >
+            <Trash2Icon data-icon="inline-start" />
+            管理语篇
+          </Button>
           <Button type="button" size="sm" onClick={() => setImportOpen(true)}>
             <PlusIcon data-icon="inline-start" />
             导入语篇
@@ -337,22 +355,28 @@ export function ReadingArticleList() {
                   key={article.articleKey}
                   article={article}
                   onOpen={() => router.push(`/workspace/reading/${article.articleKey}`)}
+                  batchMode={batchMode}
                   selected={selected}
-                  onToggleSelect={() => toggleSelection(article.articleKey)}
-                  onDelete={() =>
-                    setDeleteTarget({
-                      keys: [article.articleKey],
-                      title:
-                        article.source === "builtin"
-                          ? `将移除内置语篇「${article.title}」（本机），可随时恢复。`
-                          : `将删除「${article.title}」，不可恢复。`,
-                    })
+                  onToggleSelect={
+                    batchMode ? () => toggleSelection(article.articleKey) : undefined
+                  }
+                  onDelete={
+                    batchMode
+                      ? undefined
+                      : () =>
+                          setDeleteTarget({
+                            keys: [article.articleKey],
+                            title:
+                              article.source === "builtin"
+                                ? `将移除内置语篇「${article.title}」（本机），可随时恢复。`
+                                : `将删除「${article.title}」，不可恢复。`,
+                          })
                   }
                 />
               )
             })}
           </section>
-          {selectedCount > 0 ? (
+          {batchMode && selectedCount > 0 ? (
             <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
               <div className="flex flex-wrap items-center justify-center gap-2 rounded-full border bg-background/95 px-4 py-2.5 text-xs shadow-lg backdrop-blur">
                 <span className="font-medium">已选 {selectedCount} 篇</span>
@@ -486,12 +510,15 @@ function ArticleCard({
   article,
   onOpen,
   onDelete,
+  batchMode = false,
   selected = false,
   onToggleSelect,
 }: {
   article: ReadingArticle
   onOpen: () => void
   onDelete?: () => void
+  /** 批量管理模式：右上角出现圆形勾选（与删除按钮同位置，横向对齐）。 */
+  batchMode?: boolean
   selected?: boolean
   onToggleSelect?: () => void
 }) {
@@ -502,28 +529,12 @@ function ArticleCard({
         selected && "border-primary bg-primary/5",
       )}
     >
-      {onToggleSelect ? (
-        <button
-          type="button"
-          aria-label={selected ? `取消选择语篇 ${article.title}` : `选择语篇 ${article.title}`}
-          aria-pressed={selected}
-          onClick={onToggleSelect}
-          className={cn(
-            "absolute left-3 top-3 flex size-4.5 items-center justify-center rounded-full border transition-colors",
-            selected
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-muted-foreground/40 bg-background hover:border-primary",
-          )}
-        >
-          {selected ? <CheckIcon className="size-3" aria-hidden="true" /> : null}
-        </button>
-      ) : null}
       <button
         type="button"
         onClick={onOpen}
         className="flex min-w-0 flex-col gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className={cn("flex items-center gap-1.5", onToggleSelect && "pl-5")}>
+        <div className="flex items-center gap-1.5">
           <Badge variant="secondary">{article.cefrLevel}</Badge>
           <Badge variant="outline">{article.category}</Badge>
           {article.source === "external" ? (
@@ -547,7 +558,23 @@ function ArticleCard({
           <span>{flattenSentences(article).length} 句</span>
         </div>
       </button>
-      {onDelete ? (
+      {onToggleSelect ? (
+        <button
+          type="button"
+          aria-label={selected ? `取消选择语篇 ${article.title}` : `选择语篇 ${article.title}`}
+          aria-pressed={selected}
+          onClick={onToggleSelect}
+          className={cn(
+            "absolute right-3 top-3 flex size-4.5 items-center justify-center rounded-full border transition-colors",
+            selected
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-muted-foreground/40 bg-background hover:border-primary",
+          )}
+        >
+          {selected ? <CheckIcon className="size-3" aria-hidden="true" /> : null}
+        </button>
+      ) : null}
+      {batchMode ? null : onDelete ? (
         <button
           type="button"
           aria-label={`删除语篇 ${article.title}`}
