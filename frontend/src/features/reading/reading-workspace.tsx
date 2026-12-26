@@ -30,7 +30,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const router = useRouter()
   const { articles, loading: articlesLoading, reload: reloadArticles } = useReadingArticles()
   const article: ReadingArticle | undefined = articles.find((a) => a.articleKey === articleKey)
-  const { progress, mark, hideTranslation, setView } = useReadingState(articleKey)
+  const { progress, mark, setView } = useReadingState(articleKey)
   const { prefs, updatePrefs, setPanelTab } = useReadingPrefs()
   const wordNotes = useReadingWordNotes(articleKey)
   const [selectedWord, setSelectedWord] = useState("")
@@ -122,7 +122,6 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
         view={progress.view}
         onViewChange={(view) => {
           setView(view)
-          hideTranslation(false)
         }}
         prefs={prefs}
         onPrefsChange={updatePrefs}

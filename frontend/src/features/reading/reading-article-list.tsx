@@ -5,6 +5,8 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ClockIcon,
+  CloudIcon,
+  CloudOffIcon,
   LoaderCircleIcon,
   PlusIcon,
   SearchIcon,
@@ -25,14 +27,6 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -77,7 +71,6 @@ export function ReadingArticleList() {
   const [levels, setLevels] = useState<string[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [importOpen, setImportOpen] = useState(false)
-  const [managerOpen, setManagerOpen] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
   const [deleteTarget, setDeleteTarget] = useState<{ keys: string[]; title: string } | null>(
     null,
@@ -141,14 +134,13 @@ export function ReadingArticleList() {
     })
   }, [articles, categories, levels, query])
 
-  const selectable = articles
   const hiddenBuiltinCount =
     builtInReadingArticles.length -
     articles.filter((article) => article.source === "builtin").length
   const selectedCount = selectedKeys.filter((key) =>
-    selectable.some((a) => a.articleKey === key),
+    filtered.some((a) => a.articleKey === key),
   ).length
-  const allSelected = selectable.length > 0 && selectedCount === selectable.length
+  const allSelected = filtered.length > 0 && selectedCount === filtered.length
 
   function toggleFilter(
     value: string,
@@ -176,11 +168,6 @@ export function ReadingArticleList() {
     )
   }
 
-  function openManager() {
-    setSelectedKeys([])
-    setManagerOpen(true)
-  }
-
   async function confirmDelete() {
     if (!deleteTarget) return
     const keys = deleteTarget.keys
@@ -191,9 +178,6 @@ export function ReadingArticleList() {
       await removeArticles(keys)
     }
     setSelectedKeys((current) => current.filter((key) => !keys.includes(key)))
-    if (selectedKeys.length === keys.length) {
-      setManagerOpen(false)
-    }
   }
 
   return (
@@ -307,21 +291,27 @@ export function ReadingArticleList() {
         </Button>
 
         <div className="ml-auto flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={openManager}>
-            <Trash2Icon data-icon="inline-start" />
-            管理语篇
-          </Button>
+          <span
+            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+            title={
+              cloudAvailable
+                ? `云端已连接 · ${articles.length} 篇语篇`
+                : `本机模式 · ${articles.length} 篇语篇`
+            }
+          >
+            {cloudAvailable ? (
+              <CloudIcon className="size-3.5 text-primary" aria-hidden="true" />
+            ) : (
+              <CloudOffIcon className="size-3.5" aria-hidden="true" />
+            )}
+            {articles.length}
+          </span>
           <Button type="button" size="sm" onClick={() => setImportOpen(true)}>
             <PlusIcon data-icon="inline-start" />
             导入语篇
           </Button>
         </div>
       </section>
-
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>{filtered.length} 篇语篇</span>
-        <span>{cloudAvailable ? "云端已连接" : "本机模式"}</span>
-      </div>
 
       {loading ? (
         <ReadingArticleSkeletons />
@@ -341,17 +331,20 @@ export function ReadingArticleList() {
         <div className="flex flex-col gap-4">
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="语篇列表">
             {filtered.slice(0, visibleCount).map((article) => {
+              const selected = selectedKeys.includes(article.articleKey)
               return (
                 <ArticleCard
                   key={article.articleKey}
                   article={article}
                   onOpen={() => router.push(`/workspace/reading/${article.articleKey}`)}
+                  selected={selected}
+                  onToggleSelect={() => toggleSelection(article.articleKey)}
                   onDelete={() =>
                     setDeleteTarget({
                       keys: [article.articleKey],
                       title:
                         article.source === "builtin"
-                          ? `将移除内置语篇「${article.title}」（本机），可稍后在清除弹窗中恢复。`
+                          ? `将移除内置语篇「${article.title}」（本机），可随时恢复。`
                           : `将删除「${article.title}」，不可恢复。`,
                     })
                   }
@@ -359,6 +352,61 @@ export function ReadingArticleList() {
               )
             })}
           </section>
+          {selectedCount > 0 ? (
+            <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+              <div className="flex flex-wrap items-center justify-center gap-2 rounded-full border bg-background/95 px-4 py-2.5 text-xs shadow-lg backdrop-blur">
+                <span className="font-medium">已选 {selectedCount} 篇</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={() =>
+                    setSelectedKeys(allSelected ? [] : filtered.map((a) => a.articleKey))
+                  }
+                >
+                  {allSelected ? "取消全选" : "全选"}
+                </Button>
+                {hiddenBuiltinCount > 0 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={restoreBuiltins}
+                  >
+                    恢复内置 {hiddenBuiltinCount} 篇
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() =>
+                    setDeleteTarget({
+                      keys: selectedKeys.filter((key) =>
+                        filtered.some((a) => a.articleKey === key),
+                      ),
+                      title: `将删除选中的 ${selectedCount} 篇语篇（内置语篇可恢复），其余不可恢复。`,
+                    })
+                  }
+                >
+                  <Trash2Icon data-icon="inline-start" />
+                  删除
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setSelectedKeys([])}
+                >
+                  <XIcon data-icon="inline-start" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {filtered.length > visibleCount ? (
             <div
               ref={sentinelRefCallback}
@@ -380,135 +428,6 @@ export function ReadingArticleList() {
         onOpenChange={setImportOpen}
         onImport={addArticles}
       />
-
-      <Dialog open={managerOpen} onOpenChange={setManagerOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>管理语篇</DialogTitle>
-            <DialogDescription>
-              勾选后删除；内置语篇删除仅在本机生效，可随时恢复。
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectable.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center">
-              <BookOpenTextIcon className="size-7 text-muted-foreground" aria-hidden="true" />
-              <p className="text-sm font-medium">当前没有语篇</p>
-              <p className="text-xs text-muted-foreground">
-                导入或 AI 生成语篇后，可在此批量管理。
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                className="mt-2"
-                onClick={() => {
-                  setManagerOpen(false)
-                  setImportOpen(true)
-                }}
-              >
-                <PlusIcon data-icon="inline-start" />
-                去导入语篇
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>
-                  共 {selectable.length} 篇 · 已选 {selectedCount}
-                </span>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={() =>
-                      setSelectedKeys(allSelected ? [] : selectable.map((a) => a.articleKey))
-                    }
-                  >
-                    {allSelected ? "取消全选" : "全选"}
-                  </Button>
-                  {hiddenBuiltinCount > 0 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={restoreBuiltins}
-                    >
-                      恢复内置 {hiddenBuiltinCount} 篇
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-
-              <ul className="reader-scrollbar flex max-h-64 flex-col gap-1 overflow-y-auto rounded-lg border p-1.5">
-                {selectable.map((article) => {
-                  const checked = selectedKeys.includes(article.articleKey)
-                  return (
-                    <li key={article.articleKey}>
-                      <button
-                        type="button"
-                        aria-pressed={checked}
-                        onClick={() => toggleSelection(article.articleKey)}
-                        className={cn(
-                          "flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-muted/60",
-                          checked && "bg-primary/5",
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-                            checked
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-muted-foreground/40",
-                          )}
-                        >
-                          {checked ? <CheckIcon className="size-2.5" /> : null}
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="truncate font-medium">{article.title}</span>
-                          <span className="text-[11px] text-muted-foreground">
-                            {article.cefrLevel} · {article.category} ·{" "}
-                            {article.source === "builtin"
-                              ? "内置"
-                              : article.source === "external"
-                                ? (article.sourceLabel ?? "外部")
-                                : "导入"}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </>
-          )}
-
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => setManagerOpen(false)}>
-              关闭
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={selectedCount === 0}
-              onClick={() =>
-                setDeleteTarget({
-                  keys: selectedKeys.filter((key) =>
-                    selectable.some((a) => a.articleKey === key),
-                  ),
-                  title: `将删除选中的 ${selectedCount} 篇语篇（内置语篇可恢复），其余不可恢复。`,
-                })
-              }
-            >
-              <Trash2Icon data-icon="inline-start" />
-              删除所选 {selectedCount > 0 ? `(${selectedCount})` : ""}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <AlertDialog
         open={deleteTarget !== null}
@@ -567,19 +486,44 @@ function ArticleCard({
   article,
   onOpen,
   onDelete,
+  selected = false,
+  onToggleSelect,
 }: {
   article: ReadingArticle
   onOpen: () => void
   onDelete?: () => void
+  selected?: boolean
+  onToggleSelect?: () => void
 }) {
   return (
-    <article className="relative flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+    <article
+      className={cn(
+        "group relative flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 transition-colors",
+        selected && "border-primary bg-primary/5",
+      )}
+    >
+      {onToggleSelect ? (
+        <button
+          type="button"
+          aria-label={selected ? `取消选择语篇 ${article.title}` : `选择语篇 ${article.title}`}
+          aria-pressed={selected}
+          onClick={onToggleSelect}
+          className={cn(
+            "absolute left-3 top-3 flex size-4.5 items-center justify-center rounded-full border transition-colors",
+            selected
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-muted-foreground/40 bg-background hover:border-primary",
+          )}
+        >
+          {selected ? <CheckIcon className="size-3" aria-hidden="true" /> : null}
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={onOpen}
         className="flex min-w-0 flex-col gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="flex items-center gap-1.5">
+        <div className={cn("flex items-center gap-1.5", onToggleSelect && "pl-5")}>
           <Badge variant="secondary">{article.cefrLevel}</Badge>
           <Badge variant="outline">{article.category}</Badge>
           {article.source === "external" ? (
@@ -608,7 +552,7 @@ function ArticleCard({
           type="button"
           aria-label={`删除语篇 ${article.title}`}
           onClick={onDelete}
-          className="absolute right-3 top-3 rounded-sm p-1 text-muted-foreground hover:text-destructive"
+          className="absolute right-3 top-3 rounded-sm p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Trash2Icon className="size-3.5" aria-hidden="true" />
         </button>

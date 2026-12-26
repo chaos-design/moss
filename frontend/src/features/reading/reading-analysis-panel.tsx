@@ -1,6 +1,13 @@
 "use client"
 
-import { BookmarkIcon, ChevronRightIcon, LoaderCircleIcon, SparklesIcon } from "lucide-react"
+import {
+  BookmarkIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  LoaderCircleIcon,
+  PlusIcon,
+  SparklesIcon,
+} from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -200,14 +207,14 @@ export function ReadingAnalysisPanel({
       >
         <TabsList
           variant="line"
-          className="sticky top-0 z-10 grid h-10 w-full shrink-0 grid-cols-3 rounded-none border-b border-[var(--reader-border)] bg-[var(--reader-surface)] p-0"
+          className="sticky top-0 z-10 flex h-10 w-full shrink-0 rounded-none border-b border-[var(--reader-border)] bg-[var(--reader-surface)] p-0"
           aria-label="解析分区"
         >
           {panelTabs.map(({ value, label }) => (
             <TabsTrigger
               key={value}
               value={value}
-              className="h-full rounded-none text-xs font-normal text-[var(--reader-muted)] hover:!text-[var(--reader-text)] data-[active]:text-[var(--reader-accent)] data-[active]:hover:!text-[var(--reader-accent)]"
+              className="h-full flex-1 rounded-none text-xs font-normal text-[var(--reader-muted)] hover:!text-[var(--reader-text)] data-[active]:text-[var(--reader-accent)] data-[active]:hover:!text-[var(--reader-accent)]"
             >
               {label}
             </TabsTrigger>
@@ -364,9 +371,11 @@ export function ReadingAnalysisPanel({
 
         <TabsContent value="sentences" className="flex flex-col gap-3 p-3.5">
           {/* 控制栏吸顶：滚动逐句拆解时仍可切换段落与重新分析。 */}
-          <section className="sticky top-10 z-10 -mx-3.5 -mt-3.5 flex flex-col gap-2 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[var(--reader-text)]">整段 AI 分析</p>
+          <section className="sticky top-10 z-10 -mx-3.5 mt-4 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5">
+            <div className="flex items-center gap-1.5">
+              <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
+                整段 AI 分析
+              </p>
               <Select
                 value={String(analysisParagraph)}
                 onValueChange={(value) => setAnalysisParagraph(Number(value ?? 0))}
@@ -375,7 +384,7 @@ export function ReadingAnalysisPanel({
                   label: `第 ${index + 1} 段`,
                 }))}
               >
-                <SelectTrigger className="h-7 w-20 text-[11px]" aria-label="选择分析段落">
+                <SelectTrigger className="h-7 w-[76px] text-[11px]" aria-label="选择分析段落">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -388,25 +397,21 @@ export function ReadingAnalysisPanel({
                   </SelectGroup>
                 </SelectContent>
               </Select>
+              <button
+                type="button"
+                className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                style={{ background: "var(--reader-accent)" }}
+                disabled={analysisBusy}
+                onClick={() => void runParagraphAnalysis(analysisParagraph)}
+              >
+                {analysisBusy ? (
+                  <LoaderCircleIcon className="size-3 animate-spin" aria-hidden="true" />
+                ) : (
+                  <SparklesIcon className="size-3" aria-hidden="true" />
+                )}
+                {analysisBusy ? "分析中…" : analysis ? "重新分析" : "AI 分析"}
+              </button>
             </div>
-            <button
-              type="button"
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-              style={{ background: "var(--reader-accent)" }}
-              disabled={analysisBusy}
-              onClick={() => void runParagraphAnalysis(analysisParagraph)}
-            >
-              {analysisBusy ? (
-                <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <SparklesIcon className="size-3.5" aria-hidden="true" />
-              )}
-              {analysisBusy
-                ? "正在逐句分析句法…"
-                : analysis
-                  ? "重新分析整段"
-                  : "AI 分析整段句法"}
-            </button>
             {analysisError ? (
               <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-5 text-amber-600">
                 {analysisError}
@@ -433,18 +438,51 @@ export function ReadingAnalysisPanel({
                     </span>
                   </div>
                   <ul className="flex flex-col gap-2">
-                    {analysis.recommendations.map((item, index) => (
-                      <li key={index} className="flex flex-col gap-0.5">
-                        <mark className="w-fit rounded-sm bg-[var(--reader-highlight-strong)] px-1 font-serif text-xs font-semibold text-[var(--reader-text)]">
-                          {item.text}
-                        </mark>
-                        {item.reason ? (
-                          <span className="text-[11px] leading-4 text-[var(--reader-muted)]">
-                            {item.reason}
-                          </span>
-                        ) : null}
-                      </li>
-                    ))}
+                    {analysis.recommendations.map((item, index) => {
+                      const saved = wordNotes.notes.some(
+                        (note) => note.normalizedPhrase === normalizeReadingPhrase(item.text),
+                      )
+                      return (
+                        <li key={index} className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <mark className="w-fit rounded-sm bg-[var(--reader-highlight-strong)] px-1 font-serif text-xs font-semibold text-[var(--reader-text)]">
+                              {item.text}
+                            </mark>
+                            <button
+                              type="button"
+                              aria-label={
+                                saved ? `${item.text} 已在词组中` : `把 ${item.text} 加入词组`
+                              }
+                              aria-pressed={saved}
+                              onClick={() => {
+                                if (saved) {
+                                  return
+                                }
+                                wordNotes.ensureNote(item.text, {
+                                  paragraphIndex: analysisParagraph,
+                                  sentenceIndex: 0,
+                                })
+                                onTabChange("words")
+                                toast.success(`已把「${item.text}」加入词组收藏`)
+                              }}
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-[var(--reader-border)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface-2)]"
+                            >
+                              {saved ? (
+                                <CheckIcon className="size-2.5" aria-hidden="true" />
+                              ) : (
+                                <PlusIcon className="size-2.5" aria-hidden="true" />
+                              )}
+                              {saved ? "已收藏" : "加入词组"}
+                            </button>
+                          </div>
+                          {item.reason ? (
+                            <span className="text-[11px] leading-4 text-[var(--reader-muted)]">
+                              {item.reason}
+                            </span>
+                          ) : null}
+                        </li>
+                      )
+                    })}
                   </ul>
                 </section>
               ) : null}
@@ -474,7 +512,7 @@ export function ReadingAnalysisPanel({
               ) : null}
 
               <div className="flex flex-col gap-2">
-                <p className="sticky top-[128px] z-[5] -mx-1 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-1 pb-1.5 pt-1 text-xs font-semibold text-[var(--reader-text)]">
+                <p className="sticky top-[92px] z-[5] -mx-1 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-1 pb-1.5 pt-1 text-xs font-semibold text-[var(--reader-text)]">
                   逐句句法拆解
                 </p>
                 {analysis.sentences.map((item, index) => (

@@ -98,7 +98,7 @@ export function ReadingWordCard({
       ref={cardRef}
       data-reader-card=""
       className={cn(
-        "reader-root reader-word-card fixed z-50 hidden flex-col gap-2.5 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3.5 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
+        "reader-root reader-word-card fixed z-50 hidden flex-col gap-1.5 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
         pos && "flex",
       )}
       style={{
@@ -128,7 +128,7 @@ export function ReadingWordCard({
       />
 
       {senses.length > 0 ? (
-        <div className="flex flex-col gap-1.5 border-t border-[var(--reader-border)] pt-2.5">
+        <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-1.5">
           {senses.map((sense, index) => (
             <div key={index} className="flex items-start gap-2">
               <span className="shrink-0 whitespace-nowrap rounded-sm bg-[var(--reader-surface-2)] px-1.5 py-0.5 font-sans text-[10px] leading-4 text-[var(--reader-muted)]">
@@ -143,13 +143,13 @@ export function ReadingWordCard({
       ) : null}
 
       {entry?.example ? (
-        <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-2.5 text-[11px] leading-5">
+        <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-1.5 text-[11px] leading-4">
           <span className="font-serif italic text-[var(--reader-text)]">{entry.example}</span>
           <span className="text-[var(--reader-muted)]">{entry.exampleTranslation}</span>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--reader-border)] pt-2.5">
+      <div className="flex flex-wrap items-center gap-1 border-t border-[var(--reader-border)] pt-1.5">
         <button
           type="button"
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[var(--reader-text)] transition-colors hover:bg-[var(--reader-surface-2)]"

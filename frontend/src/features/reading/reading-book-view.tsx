@@ -269,6 +269,10 @@ function BookPage({
   dropCap?: boolean
   showTranslation: boolean
 }) {
+  const translationFontSize = Math.max(
+    13,
+    Math.round((Number.parseFloat(String(textStyle.fontSize)) || 16) * 0.66),
+  )
   return (
     <section
       className="flex min-w-0 flex-col"
@@ -302,7 +306,11 @@ function BookPage({
         ))}
       </p>
       {showTranslation && paragraph.chinese ? (
-        <p className="mt-1.5 text-[12px] leading-5 text-[var(--reader-muted)]" lang="zh">
+        <p
+          className="mt-2 text-left text-[var(--reader-muted)]"
+          lang="zh"
+          style={{ fontSize: translationFontSize, lineHeight: 1.7 }}
+        >
           {paragraph.chinese}
         </p>
       ) : null}
@@ -368,13 +376,17 @@ function SentenceWords({
                 type="button"
                 data-reader-word=""
                 className={cn(
-                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded-sm px-0.5 transition-colors hover:bg-[var(--reader-highlight-strong)]",
+                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded-sm border border-transparent px-0.5 transition-colors hover:bg-[var(--reader-highlight-strong)]",
                   phraseHighlight &&
                     "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
                 )}
                 style={
                   selectedWord.toLowerCase() === segment.text.toLowerCase()
-                    ? { ...wavyStyle, background: "var(--reader-selected)" }
+                    ? {
+                        ...wavyStyle,
+                        background: "var(--reader-selected)",
+                        boxShadow: "inset 0 0 0 1.5px var(--reader-red)",
+                      }
                     : annotation === "underline"
                       ? wavyStyle
                       : undefined
@@ -423,13 +435,16 @@ function SentenceWords({
                     key={`w-${segmentIndex}-${wordIndex}`}
                     type="button"
                     className={cn(
-                      "group relative rounded-sm px-px transition-colors",
+                      "group relative rounded-sm border border-transparent px-px transition-colors",
                       isVocab && "cursor-pointer",
                       vocabClass,
-                      isSelected &&
-                        "rounded border border-[var(--reader-red)] bg-[var(--reader-selected)] px-0.5",
+                      isSelected && "rounded bg-[var(--reader-selected)]",
                     )}
-                    style={isSelected ? undefined : vocabStyle}
+                    style={
+                      isSelected
+                        ? { boxShadow: "inset 0 0 0 1.5px var(--reader-red)" }
+                        : vocabStyle
+                    }
                     onClick={() => onSelectWord(clean, sentence, paragraphIndex)}
                   >
                     {word}
