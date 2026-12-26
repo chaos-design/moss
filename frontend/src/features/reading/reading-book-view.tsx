@@ -412,10 +412,17 @@ function SentenceWords({
                 if (/^\s+$/.test(word)) {
                   return <span key={`s-${segmentIndex}-${wordIndex}`}>{word}</span>
                 }
-                const clean = word.replace(/[^A-Za-z']/g, "")
+                // 剥离首尾标点：标点不参与选中/高亮框，避免把逗号等包进词框。
+                const match = word.match(
+                  /^([^\p{L}\p{N}']*)([\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*)([^\p{L}\p{N}]*)$/u,
+                )
+                const lead = match?.[1] ?? ""
+                const core = match?.[2] ?? word
+                const trail = match?.[3] ?? ""
+                const clean = core.replace(/[^A-Za-z']/g, "")
                 const isSelected = selectedWord.toLowerCase() === clean.toLowerCase()
                 const isVocab =
-                  Boolean(lookupReaderDictionary(clean)) || Boolean(vocabNote(word))
+                  Boolean(lookupReaderDictionary(clean)) || Boolean(vocabNote(core))
                 const vocabStyle = isVocab
                   ? annotation === "opacity"
                     ? { opacity: 0.45 }
@@ -431,24 +438,27 @@ function SentenceWords({
                       : "decoration-[var(--reader-vocab-underline)] underline decoration-dotted decoration-1 underline-offset-2 hover:bg-[var(--reader-highlight)]"
                   : undefined
                 return (
-                  <button
-                    key={`w-${segmentIndex}-${wordIndex}`}
-                    type="button"
-                    className={cn(
-                      "group relative rounded-sm border border-transparent px-px transition-colors",
-                      isVocab && "cursor-pointer",
-                      vocabClass,
-                      isSelected && "rounded bg-[var(--reader-selected)]",
-                    )}
-                    style={
-                      isSelected
-                        ? { boxShadow: "inset 0 0 0 1.5px var(--reader-red)" }
-                        : vocabStyle
-                    }
-                    onClick={() => onSelectWord(clean, sentence, paragraphIndex)}
-                  >
-                    {word}
-                  </button>
+                  <span key={`w-${segmentIndex}-${wordIndex}`}>
+                    {lead ? <span>{lead}</span> : null}
+                    <button
+                      type="button"
+                      className={cn(
+                        "group relative rounded-sm border border-transparent px-px transition-colors",
+                        isVocab && "cursor-pointer",
+                        vocabClass,
+                        isSelected && "rounded bg-[var(--reader-selected)]",
+                      )}
+                      style={
+                        isSelected
+                          ? { boxShadow: "inset 0 0 0 1.5px var(--reader-red)" }
+                          : vocabStyle
+                      }
+                      onClick={() => onSelectWord(clean, sentence, paragraphIndex)}
+                    >
+                      {core}
+                    </button>
+                    {trail ? <span>{trail}</span> : null}
+                  </span>
                 )
               }),
       )}

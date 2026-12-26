@@ -322,7 +322,7 @@ export function ReadingArticleList() {
             }}
           >
             <Trash2Icon data-icon="inline-start" />
-            管理语篇
+            {batchMode ? "完成" : "管理"}
           </Button>
           <Button type="button" size="sm" onClick={() => setImportOpen(true)}>
             <PlusIcon data-icon="inline-start" />
@@ -427,6 +427,18 @@ export function ReadingArticleList() {
                   onClick={() => setSelectedKeys([])}
                 >
                   <XIcon data-icon="inline-start" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => {
+                    setBatchMode(false)
+                    setSelectedKeys([])
+                  }}
+                >
+                  完成
                 </Button>
               </div>
             </div>
