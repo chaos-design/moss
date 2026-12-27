@@ -29,6 +29,7 @@ import { expressionSceneCategoryLabels } from "@/lib/expression-library"
 import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
 import { createExpressionMemoryItemId } from "@/lib/memory"
 import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { type SpeakingState } from "@/features/reading/reader-pronunciation"
 import type { ReadingAnalysisResult } from "@/lib/reading-analysis"
 import { requestReadingAnalysis } from "@/lib/reading-analysis-client"
 import { getReadingStats, normalizeReadingPhrase } from "@/lib/reading-page"
@@ -63,7 +64,7 @@ export function ReadingAnalysisPanel({
   analysisParagraphIndex,
   analysisTrigger = 0,
   onSpeakWord,
-  speakingAccent = null,
+  speaking = null,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -83,7 +84,8 @@ export function ReadingAnalysisPanel({
   analysisTrigger?: number
   /** 按口音朗读词条；未接线时隐藏发音控件。 */
   onSpeakWord?: (phrase: string, accent: EnglishAccent) => void
-  speakingAccent?: EnglishAccent | null
+  /** 正在朗读的词+口音；状态只跟随该词，其他词条不变。 */
+  speaking?: SpeakingState
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
@@ -321,7 +323,7 @@ export function ReadingAnalysisPanel({
                               phrase={item.phrase}
                               entry={entry}
                               onSpeak={onSpeakWord}
-                              speakingAccent={speakingAccent}
+                              speaking={speaking}
                               compact
                             />
                           ) : null}
@@ -371,7 +373,7 @@ export function ReadingAnalysisPanel({
 
         <TabsContent value="sentences" className="flex flex-col gap-3 p-3.5">
           {/* 控制栏吸顶：滚动逐句拆解时仍可切换段落与重新分析。 */}
-          <section className="sticky top-10 z-10 -mx-3.5 mt-4 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5">
+          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5">
             <div className="flex items-center gap-1.5">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
@@ -566,7 +568,7 @@ export function ReadingAnalysisPanel({
           ) : null}
 
           {sentence ? (
-            <div className="flex flex-col gap-2 border-t border-[var(--reader-border)] pt-3">
+            <div className="flex flex-col gap-2 pt-1">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--reader-muted)]">
                 当前句
               </p>

@@ -172,7 +172,8 @@ export function ReadingImportPanel({
     setError("")
     try {
       const article = await requestGeneratedReadingArticle({
-        topic: (aiInput === "url" ? aiUrl.trim() : topic).slice(0, 120),
+        // 链接导入：完整 URL 作为 topic，后端抓取链接正文后按其真实内容生成。
+        topic: (aiInput === "url" ? aiUrl.trim() : topic).slice(0, 500),
         cefrLevel: level,
         category,
       })

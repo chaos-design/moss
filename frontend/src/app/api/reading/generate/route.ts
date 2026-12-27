@@ -13,6 +13,7 @@ import {
   type ReadingGenerationRequest,
 } from "@/lib/reading-generation"
 import { isDemoMode } from "@/lib/runtime-mode"
+import { fetchReadingUrlContent } from "@/lib/server/reading-url-content"
 import {
   type BrowserModelConfig,
   isValidBrowserModelConfig,
@@ -38,10 +39,13 @@ function isValidRequest(value: unknown): value is GenerateBody {
     return false
   }
   const candidate = value as Partial<GenerateBody>
+  // 链接导入时 topic 为完整 URL（最长 500）；纯主题仍按 120 字以内。
+  const topicLength = typeof candidate.topic === "string" ? candidate.topic.length : 0
+  const topicIsUrl = typeof candidate.topic === "string" && /^https?:\/\/\S+$/i.test(candidate.topic.trim())
   return (
     typeof candidate.topic === "string" &&
     candidate.topic.trim().length > 0 &&
-    candidate.topic.length <= 120 &&
+    (topicIsUrl ? topicLength <= 500 : topicLength <= 120) &&
     typeof candidate.cefrLevel === "string" &&
     typeof candidate.category === "string" &&
     !("modelConfig" in candidate) &&
@@ -103,11 +107,18 @@ export async function POST(request: Request) {
   }
 
   try {
+    // 链接导入：用原始 topic（未截断）检测 URL 并抓取正文，让生成基于链接真实内容。
+    let sourceContent: { title: string; body: string } | undefined
+    const rawTopic = body.topic.trim()
+    const urlMatch = rawTopic.match(/^https?:\/\/\S+$/i)
+    if (urlMatch) {
+      sourceContent = (await fetchReadingUrlContent(urlMatch[0])) ?? undefined
+    }
     const content = await requestAiText({
       config: providerConfig,
       temperature: 0.4,
       maxTokens: 8_000,
-      messages: createReadingGenerationMessages(input),
+      messages: createReadingGenerationMessages(input, sourceContent),
       signal: AbortSignal.timeout(providerTimeoutMs),
     })
     return NextResponse.json({ data: { article: parseReadingGeneration(content) } })

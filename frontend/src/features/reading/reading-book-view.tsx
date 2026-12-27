@@ -275,7 +275,7 @@ function BookPage({
   )
   return (
     <section
-      className="flex min-w-0 flex-col"
+      className="flex min-w-0 flex-col gap-1"
       aria-label={
         pageLabel
           ? `${pageLabel}：第 ${paragraph.index + 1} 段`
@@ -307,7 +307,7 @@ function BookPage({
       </p>
       {showTranslation && paragraph.chinese ? (
         <p
-          className="mt-2 text-left text-[var(--reader-muted)]"
+          className="text-left text-[var(--reader-muted)]"
           lang="zh"
           style={{ fontSize: translationFontSize, lineHeight: 1.7 }}
         >
@@ -516,7 +516,7 @@ function PeekedWordCard({
       onClose={onClose}
       speak={(text, accent) => wordCard.speak(text, accent)}
       stopSpeaking={wordCard.stopSpeaking}
-      speakingAccent={wordCard.speakingAccent}
+      speaking={wordCard.speaking}
     />
   )
 }

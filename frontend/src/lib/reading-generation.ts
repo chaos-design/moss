@@ -44,7 +44,10 @@ Rules:
 - english/chinese in each sentence must correspond; each english sentence is complete with terminal punctuation.
 - Do not add clientId, id, createdAt, updatedAt or extra fields.`
 
-export function createReadingGenerationMessages(input: ReadingGenerationRequest) {
+export function createReadingGenerationMessages(
+  input: ReadingGenerationRequest,
+  sourceContent?: { title: string; body: string },
+) {
   const normalized = normalizeReadingGenerationRequest(input)
   const levelDirective =
     normalized.cefrLevel === cefrLevelAuto
@@ -54,11 +57,14 @@ export function createReadingGenerationMessages(input: ReadingGenerationRequest)
     normalized.category === cefrLevelAuto
       ? `Pick a fitting Chinese category (e.g. 生活、职场、旅行、校园、社交、健康、通用) and set it.`
       : `Category must be: ${normalized.category}.`
+  const sourceDirective = sourceContent
+    ? `\nAn article at the source URL has the title "${sourceContent.title}". Its main content:\n"""\n${sourceContent.body}\n"""\nBase the new reading article on THIS content: keep its real subject, facts, and narrative arc, but rewrite it as an original, level-appropriate prose for a learner (do not copy the wording verbatim).`
+    : ""
   return [
     { role: "system" as const, content: systemPrompt },
     {
       role: "user" as const,
-      content: `Write a reading article about: ${normalized.topic}\n${levelDirective}\n${categoryDirective}`,
+      content: `Write a reading article about: ${normalized.topic}\n${levelDirective}\n${categoryDirective}${sourceDirective}`,
     },
   ]
 }

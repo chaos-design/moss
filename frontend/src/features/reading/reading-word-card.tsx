@@ -3,7 +3,7 @@
 import { FileUpIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { ReaderPronunciation } from "@/features/reading/reader-pronunciation"
+import { ReaderPronunciation, type SpeakingState } from "@/features/reading/reader-pronunciation"
 import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
 import type { ReadingSentence } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
@@ -12,12 +12,12 @@ import { cn } from "@/lib/utils"
 export type WordCardSpeech = {
   /** 从词组浮窗快速导入表达库，来源句随导入带入。 */
   onImport: (phrase: string, sentence: ReadingSentence, paragraphIndex: number) => void
-  /** 按口音朗读当前词（例句或词本身）。 */
+  /** 按口音朗读当前词（词本身，非例句）。 */
   speak: (phrase: string, accent: EnglishAccent) => void
   /** 停止朗读。 */
   stopSpeaking: () => void
-  /** 当前正在朗读的口音。 */
-  speakingAccent?: EnglishAccent | null
+  /** 正在朗读的词+口音；状态只跟随该词。 */
+  speaking?: SpeakingState
   /** 打开指定段落的整段 AI 句法分析。 */
   onAnalyze: (paragraphIndex: number) => void
 }
@@ -38,7 +38,7 @@ export function ReadingWordCard({
   onClose,
   speak,
   stopSpeaking,
-  speakingAccent = null,
+  speaking,
 }: {
   phrase: string
   note?: string
@@ -54,7 +54,8 @@ export function ReadingWordCard({
   onClose: () => void
   speak: (phrase: string, accent: EnglishAccent) => void
   stopSpeaking: () => void
-  speakingAccent?: EnglishAccent | null
+  /** 正在朗读的词+口音；状态只跟随该词。 */
+  speaking?: SpeakingState
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
@@ -91,7 +92,17 @@ export function ReadingWordCard({
   }, [onClose])
 
   const entry = lookupReaderDictionary(phrase)
-  const senses = entry?.senses ?? (note ? [{ pos: "释义", meaning: note }] : [])
+  const rawSenses = entry?.senses ?? (note ? [{ pos: "释义", meaning: note }] : [])
+  // 相同词性合并为一行（用「；」拼接释义），不同词性各自独立成行。
+  const groupedSenses = rawSenses.reduce<Array<{ pos: string; meaning: string }>>((groups, sense) => {
+    const target = groups.find((group) => group.pos === sense.pos)
+    if (target) {
+      target.meaning += `；${sense.meaning}`
+    } else {
+      groups.push({ ...sense })
+    }
+    return groups
+  }, [])
 
   return createPortal(
     <div
@@ -121,15 +132,19 @@ export function ReadingWordCard({
       <ReaderPronunciation
         phrase={phrase}
         entry={entry}
-        speakingAccent={speakingAccent}
+        speaking={
+          speaking?.phrase === phrase ? speaking : null
+        }
         onSpeak={(text, accent) =>
-          speakingAccent === accent ? stopSpeaking() : speak(text, accent)
+          speaking?.phrase === phrase && speaking.accent === accent
+            ? stopSpeaking()
+            : speak(text, accent)
         }
       />
 
-      {senses.length > 0 ? (
+      {groupedSenses.length > 0 ? (
         <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-1.5">
-          {senses.map((sense, index) => (
+          {groupedSenses.map((sense, index) => (
             <div key={index} className="flex items-start gap-2">
               <span className="shrink-0 whitespace-nowrap rounded-sm bg-[var(--reader-surface-2)] px-1.5 py-0.5 font-sans text-[10px] leading-4 text-[var(--reader-muted)]">
                 {sense.pos}

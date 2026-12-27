@@ -14,7 +14,7 @@ import { useReadingPrefs } from "@/features/reading/use-reading-prefs"
 import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { useLocalTts } from "@/features/speech/use-local-tts"
-import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { type EnglishAccent } from "@/lib/reader-dictionary"
 import { buildReadingSelection } from "@/lib/reading-selection"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
 import { resolveAccentVoice } from "@/lib/tts-config"
@@ -44,15 +44,18 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     paragraphIndex: number
   } | null>(null)
   const { speak, speakWithVoice, stop, config } = useLocalTts()
-  const [speakingAccent, setSpeakingAccent] = useState<EnglishAccent | null>(null)
+  const [speaking, setSpeaking] = useState<{ phrase: string; accent: EnglishAccent } | null>(
+    null,
+  )
 
   function speakWord(phrase: string, accent: EnglishAccent) {
-    const entry = lookupReaderDictionary(phrase)
-    const text = entry?.example ?? phrase
+    // 朗读的是词/词组本身，不读例句；状态只跟随该词+口音，其他词条不变。
     const voice = resolveAccentVoice(accent, config)
-    const task = voice ? speakWithVoice(text, { engine: config.engine, voice }) : speak(text)
-    setSpeakingAccent(accent)
-    void task.catch(() => undefined).finally(() => setSpeakingAccent(null))
+    const task = voice
+      ? speakWithVoice(phrase, { engine: config.engine, voice })
+      : speak(phrase)
+    setSpeaking({ phrase, accent })
+    void task.catch(() => undefined).finally(() => setSpeaking(null))
   }
 
   if (articlesLoading || !progress) {
@@ -104,9 +107,9 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     speak: speakWord,
     stopSpeaking: () => {
       stop()
-      setSpeakingAccent(null)
+      setSpeaking(null)
     },
-    speakingAccent,
+    speaking,
     onAnalyze: (paragraphIndex) => {
       setSelectedParagraphIndex(paragraphIndex)
       setPanelTab("sentences")
@@ -183,7 +186,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           analysisParagraphIndex={selectedParagraphIndex}
           analysisTrigger={analysisTrigger}
           onSpeakWord={speakWord}
-          speakingAccent={speakingAccent}
+          speaking={speaking}
         />
       </div>
     </div>
