@@ -7,6 +7,7 @@ import {
   createModelConfigEnvelope,
   resetModelConfigPublicKey,
 } from "@/lib/model-config-envelope"
+import type { DictionaryEntry } from "@/lib/reader-dictionary"
 import type { ReadingArticle, ReadingProgress, ReadingWordNote } from "@/lib/reading-types"
 
 /** 浏览器阅读 API 客户端。外部失败不改变本机真相，仅标记 cloudAvailable。 */
@@ -29,6 +30,7 @@ async function readJson(response: Response) {
       notes?: ReadingWordNote[]
       stored?: boolean
       article?: ReadingArticle
+      entry?: DictionaryEntry
     }
     error?: { code?: string; message?: string }
   }
@@ -177,4 +179,38 @@ export async function requestGeneratedReadingArticle(input: {
     throw new Error(payload.error?.message || "语篇生成失败，请稍后重试。")
   }
   return payload.data.article
+}
+
+/**
+ * 单词 AI 查询：静态词典未命中时调用，返回与词典同构的条目
+ * （音标 / 英文缩写词性 / 释义 / 例句）。失败抛错，由调用方回退语篇注释。
+ */
+export async function requestWordLookup(input: {
+  word: string
+  context?: string
+}): Promise<DictionaryEntry> {
+  const modelConfig = readModelInferenceConfig()
+  const makeBody = async () => ({
+    ...input,
+    ...(modelConfig
+      ? { modelConfigEnvelope: await createModelConfigEnvelope(modelConfig) }
+      : {}),
+  })
+  const send = async () =>
+    fetch("/api/reading/lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(await makeBody()),
+    })
+  let response = await send()
+  let payload = await readJson(response)
+  if (response.status === 409 && modelConfig) {
+    resetModelConfigPublicKey()
+    response = await send()
+    payload = await readJson(response)
+  }
+  if (!response.ok || !payload.data?.entry) {
+    throw new Error(payload.error?.message || "单词查询失败，请稍后重试。")
+  }
+  return payload.data.entry
 }

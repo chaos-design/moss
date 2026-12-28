@@ -1,6 +1,6 @@
 "use client"
 
-import { BookOpenIcon } from "lucide-react"
+import { BookOpenIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { ReadingWordCard, type WordCardSpeech } from "@/features/reading/reading-word-card"
 import type { ReaderAnnotation } from "@/features/reading/use-reading-prefs"
@@ -9,6 +9,7 @@ import {
   getPageCount,
   getPageIndex,
   getPageParagraphIndexes,
+  getPageSize,
   normalizeReadingPhrase,
 } from "@/lib/reading-page"
 import type {
@@ -47,6 +48,7 @@ export function ReadingBookView({
   showTranslation = true,
   pairedLayout = "balanced",
   pageWidth = "medium",
+  onPageChange,
   wordCard,
   onImportPhrase,
 }: {
@@ -65,6 +67,8 @@ export function ReadingBookView({
   pairedLayout?: "balanced" | "compact"
   /** 页宽：作用在正文容器的最大宽度。 */
   pageWidth?: "narrow" | "medium" | "wide"
+  /** 翻页回调（单页/双栏）：delta 为 ±1；滚动模式不渲染翻页控件。 */
+  onPageChange?: (delta: number) => void
   /** 词组浮窗的能力注入：收藏状态与动作、编辑入口、语音播放。 */
   wordCard?: WordCardSpeech
   /** 词组浮窗快速导入入口：随来源句与段落一起触发导入弹窗。 */
@@ -181,6 +185,10 @@ export function ReadingBookView({
   )
   const pageCount = getPageCount(progress.view, article.paragraphs.length)
   const isPaired = progress.view === "paired"
+  // 翻页步进：单页 1 段、双栏 2 段；到边界时禁用对应按钮。
+  const pageSize = getPageSize(progress.view, article.paragraphs.length)
+  const canPrev = progress.paragraphIndex > 0
+  const canNext = progress.paragraphIndex + 1 < article.paragraphs.length
 
   return (
     <>
@@ -219,9 +227,29 @@ export function ReadingBookView({
             </fieldset>
           </div>
         </div>
-        <p className="mt-5 text-center font-mono text-[11px] tabular-nums text-[var(--reader-muted)]">
-          {pageIndex + 1} / {pageCount}
-        </p>
+        <div className="mt-5 flex items-center justify-center gap-3 text-[var(--reader-muted)]">
+          <button
+            type="button"
+            aria-label="上一页"
+            disabled={!canPrev}
+            className="flex size-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--reader-surface-2)] disabled:opacity-40 disabled:hover:bg-transparent"
+            onClick={() => onPageChange?.(-1)}
+          >
+            <ChevronLeftIcon className="size-4" />
+          </button>
+          <p className="text-center font-mono text-[11px] tabular-nums">
+            {pageIndex + 1} / {pageCount}
+          </p>
+          <button
+            type="button"
+            aria-label="下一页"
+            disabled={!canNext}
+            className="flex size-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--reader-surface-2)] disabled:opacity-40 disabled:hover:bg-transparent"
+            onClick={() => onPageChange?.(1)}
+          >
+            <ChevronRightIcon className="size-4" />
+          </button>
+        </div>
       </div>
       {peek ? (
         <PeekedWordCard
@@ -269,9 +297,9 @@ function BookPage({
   dropCap?: boolean
   showTranslation: boolean
 }) {
-  const translationFontSize = Math.max(
-    13,
-    Math.round((Number.parseFloat(String(textStyle.fontSize)) || 16) * 0.66),
+  // 译文字号随正文字号等比缩放（约 0.75 倍），不再固定 13px 下限导致偏小。
+  const translationFontSize = Math.round(
+    (Number.parseFloat(String(textStyle.fontSize)) || 16) * 0.75,
   )
   return (
     <section
@@ -412,6 +440,11 @@ function SentenceWords({
                 if (/^\s+$/.test(word)) {
                   return <span key={`s-${segmentIndex}-${wordIndex}`}>{word}</span>
                 }
+                // 纯标点 token（独立逗号/引号等）不含字母数字：普通文本，不渲染按钮、
+                // 不产生选中框。
+                if (!/[\p{L}\p{N}]/u.test(word)) {
+                  return <span key={`p-${segmentIndex}-${wordIndex}`}>{word}</span>
+                }
                 // 剥离首尾标点：标点不参与选中/高亮框，避免把逗号等包进词框。
                 const match = word.match(
                   /^([^\p{L}\p{N}']*)([\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*)([^\p{L}\p{N}]*)$/u,
@@ -517,6 +550,7 @@ function PeekedWordCard({
       speak={(text, accent) => wordCard.speak(text, accent)}
       stopSpeaking={wordCard.stopSpeaking}
       speaking={wordCard.speaking}
+      context={sentence.english}
     />
   )
 }

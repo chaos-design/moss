@@ -1,10 +1,15 @@
 "use client"
 
 import { FileUpIcon, SparklesIcon, XIcon } from "lucide-react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { ReaderPronunciation, type SpeakingState } from "@/features/reading/reader-pronunciation"
-import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
+import { requestWordLookup } from "@/lib/reading-client"
+import {
+  type DictionaryEntry,
+  type EnglishAccent,
+  lookupReaderDictionary,
+} from "@/lib/reader-dictionary"
 import type { ReadingSentence } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
@@ -39,6 +44,7 @@ export function ReadingWordCard({
   speak,
   stopSpeaking,
   speaking,
+  context,
 }: {
   phrase: string
   note?: string
@@ -56,9 +62,32 @@ export function ReadingWordCard({
   stopSpeaking: () => void
   /** 正在朗读的词+口音；状态只跟随该词。 */
   speaking?: SpeakingState
+  /** 来源句原文：静态词典未命中时供 AI 查询结合语境选义。 */
+  context?: string
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  // 静态词典未命中时，AI 查询兜底返回音标/词性/释义；查询中不阻塞卡片展示。
+  const [aiEntry, setAiEntry] = useState<DictionaryEntry | null>(null)
+  const [aiQuerying, setAiQuerying] = useState(false)
+
+  const entry = lookupReaderDictionary(phrase)
+  useEffect(() => {
+    setAiEntry(null)
+    if (entry) {
+      return
+    }
+    const controller = new AbortController()
+    setAiQuerying(true)
+    requestWordLookup({ word: phrase, context })
+      .then((result) => setAiEntry(result))
+      .catch(() => {
+        // 查询失败静默回退：仍展示语篇自带释义（note），不报错打扰阅读。
+      })
+      .finally(() => setAiQuerying(false))
+    return () => controller.abort()
+  }, [phrase, entry, context])
+  const resolvedEntry = entry ?? aiEntry
 
   // 按锚点位置自适应：上方放不下就翻到下方；左右夹取到视口内。
   useLayoutEffect(() => {
@@ -91,8 +120,7 @@ export function ReadingWordCard({
     }
   }, [onClose])
 
-  const entry = lookupReaderDictionary(phrase)
-  const rawSenses = entry?.senses ?? (note ? [{ pos: "释义", meaning: note }] : [])
+  const rawSenses = (entry ?? aiEntry)?.senses ?? (note ? [{ pos: "释义", meaning: note }] : [])
   // 相同词性合并为一行（用「；」拼接释义），不同词性各自独立成行。
   const groupedSenses = rawSenses.reduce<Array<{ pos: string; meaning: string }>>((groups, sense) => {
     const target = groups.find((group) => group.pos === sense.pos)
@@ -131,7 +159,7 @@ export function ReadingWordCard({
 
       <ReaderPronunciation
         phrase={phrase}
-        entry={entry}
+        entry={resolvedEntry ?? undefined}
         speaking={
           speaking?.phrase === phrase ? speaking : null
         }
@@ -141,6 +169,10 @@ export function ReadingWordCard({
             : speak(text, accent)
         }
       />
+
+      {aiQuerying ? (
+        <p className="text-[11px] leading-4 text-[var(--reader-muted)]">正在查询释义…</p>
+      ) : null}
 
       {groupedSenses.length > 0 ? (
         <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-1.5">
@@ -157,10 +189,10 @@ export function ReadingWordCard({
         </div>
       ) : null}
 
-      {entry?.example ? (
+      {resolvedEntry?.example ? (
         <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-1.5 text-[11px] leading-4">
-          <span className="font-serif italic text-[var(--reader-text)]">{entry.example}</span>
-          <span className="text-[var(--reader-muted)]">{entry.exampleTranslation}</span>
+          <span className="font-serif italic text-[var(--reader-text)]">{resolvedEntry.example}</span>
+          <span className="text-[var(--reader-muted)]">{resolvedEntry.exampleTranslation}</span>
         </div>
       ) : null}
 

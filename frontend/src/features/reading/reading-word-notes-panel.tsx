@@ -45,18 +45,22 @@ export function ReadingWordNotesPanel({
     (item) => item.normalizedPhrase === normalizedSelected,
   )
 
-  // AI 生成：围绕当前词补一个可迁移的相关词组，预填词组/含义/备注三栏，
-  // 用户确认后再走补充/更新流程。生成失败保留手工填写路径。
+  // AI 生成：以所填词组（或当前词）为种子，生成中文含义/用法备注；
+  // 用户已填的词组本身不被覆盖，只补齐含义与备注。失败保留手工填写路径。
   async function generateRelated() {
-    if (!selectedWord || generating) {
+    const seed = phrase.trim() || selectedWord
+    if (!seed || generating) {
       return
     }
     setGenerating(true)
     try {
-      const items = await requestGeneratedExpressions([selectedWord])
+      const items = await requestGeneratedExpressions([seed])
       const generated = items[0]
       if (generated?.phrase) {
-        setPhrase(generated.phrase)
+        // 词组栏：用户已填则保留，否则用生成结果。
+        if (!phrase.trim()) {
+          setPhrase(generated.phrase)
+        }
         setTranslation(generated.meaning ?? "")
         setNote(generated.why ?? "")
         setEditingKey(null)
@@ -266,7 +270,7 @@ export function ReadingWordNotesPanel({
             type="button"
             size="xs"
             variant="outline"
-            disabled={!selectedWord || generating}
+            disabled={generating || (!phrase.trim() && !selectedWord)}
             onClick={() => void generateRelated()}
           >
             {generating ? (

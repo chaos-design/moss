@@ -15,6 +15,7 @@ import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { useLocalTts } from "@/features/speech/use-local-tts"
 import { type EnglishAccent } from "@/lib/reader-dictionary"
+import { getPageSize } from "@/lib/reading-page"
 import { buildReadingSelection } from "@/lib/reading-selection"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
 import { resolveAccentVoice } from "@/lib/tts-config"
@@ -30,7 +31,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const router = useRouter()
   const { articles, loading: articlesLoading, reload: reloadArticles } = useReadingArticles()
   const article: ReadingArticle | undefined = articles.find((a) => a.articleKey === articleKey)
-  const { progress, mark, setView } = useReadingState(articleKey)
+  const { progress, mark, setView, goto } = useReadingState(articleKey)
   const { prefs, updatePrefs, setPanelTab } = useReadingPrefs()
   const wordNotes = useReadingWordNotes(articleKey)
   const [selectedWord, setSelectedWord] = useState("")
@@ -164,6 +165,13 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             showTranslation={prefs.showTranslation}
             pairedLayout={prefs.pairedLayout}
             pageWidth={prefs.pageWidth}
+            onPageChange={(delta) => {
+              const total = article.paragraphs.length
+              if (total <= 0 || !progress) return
+              const step = getPageSize(progress.view, total)
+              const next = Math.min(Math.max(0, progress.paragraphIndex + delta * step), total - 1)
+              goto(next, 0)
+            }}
             wordCard={wordCard}
             onImportPhrase={(phrase, sentence, paragraphIndex) => {
               wordCard.onImport(phrase, sentence, paragraphIndex)
