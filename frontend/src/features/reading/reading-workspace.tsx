@@ -1,6 +1,6 @@
 "use client"
 
-import { BookOpenTextIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react"
+import { ArrowRightIcon, BookOpenTextIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useCallback, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -72,53 +72,9 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     [article?.category, mark, setPanelTab],
   )
 
-  if (articlesLoading || !progress) {
-    return <ReaderLoadingView />
-  }
-
-  if (!article) {
-    // 局部空态：保留顶部工具栏（含退回列表入口），空提示只落在正文区，不做全屏页。
-    return (
-      <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
-        <ReaderToolbar
-          title={articleKey}
-          onBack={() => router.push("/workspace/reading")}
-          view={progress?.view ?? "scroll"}
-          onViewChange={() => undefined}
-          prefs={prefs}
-          onPrefsChange={updatePrefs}
-        />
-        <main className="flex min-h-[52svh] flex-1 items-center justify-center px-6">
-          <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-            <BookOpenTextIcon className="size-8 text-muted-foreground" aria-hidden="true" />
-            <p className="font-serif text-lg font-semibold">语篇加载失败</p>
-            <p className="text-sm leading-6 text-muted-foreground">
-              未能载入该语篇，可能是本机缓存已清理或云端同步尚未完成。可重试加载，或返回语篇列表重新打开。
-            </p>
-            <div className="mt-1 flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => reloadArticles()}
-              >
-                <RotateCwIcon data-icon="inline-start" />
-                重新加载
-              </Button>
-              <Button type="button" size="sm" onClick={() => router.push("/workspace/reading")}>
-                语篇列表
-              </Button>
-            </div>
-          </div>
-        </main>
-      </div>
-    )
-  }
-
-  const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
-
   // 词组浮窗能力：快速导入表达库（来源句随导入带入），语音走本机 TTS 通道
   // （朗读词本身；服务不可用则静默降级）。
+  // 必须放在所有早返回之前，保证 hooks 调用顺序恒定。
   const wordCard = useMemo<WordCardSpeech>(
     () => ({
       onImport: (phrase, sentence, paragraphIndex) => {
@@ -143,6 +99,100 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [speakWord, stop, speaking, setPanelTab],
   )
+
+  // 随机推荐：语篇缺失时在正文区挑 3 篇兜底，每次渲染重新洗牌。
+  const recommended = useMemo(() => {
+    const pool = articles.filter((item) => item.articleKey !== articleKey)
+    const picked: typeof pool = []
+    const available = [...pool]
+    while (available.length > 0 && picked.length < 3) {
+      const index = Math.floor(Math.random() * available.length)
+      picked.push(available.splice(index, 1)[0])
+    }
+    return picked
+  }, [articles, articleKey])
+
+  if (articlesLoading || !progress) {
+    return <ReaderLoadingView />
+  }
+
+  if (!article) {
+    // 局部空态：保留顶部工具栏（含退回列表入口），正文区给随机推荐兜底，不做全屏页。
+    return (
+      <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
+        <ReaderToolbar
+          title={articleKey}
+          onBack={() => router.push("/workspace/reading")}
+          view={progress?.view ?? "scroll"}
+          onViewChange={() => undefined}
+          prefs={prefs}
+          onPrefsChange={updatePrefs}
+        />
+        <main className="reader-scrollbar min-h-[52svh] flex-1 overflow-y-auto px-6">
+          <div className="mx-auto flex max-w-2xl flex-col gap-6 py-8">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <BookOpenTextIcon className="size-8 text-muted-foreground" aria-hidden="true" />
+              <p className="font-serif text-lg font-semibold">语篇加载失败</p>
+              <p className="max-w-sm text-sm leading-6 text-muted-foreground">
+                未能载入该语篇，可能是本机缓存已清理或云端同步尚未完成。可重试加载，或返回语篇列表重新打开。
+              </p>
+              <div className="mt-1 flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => reloadArticles()}
+                >
+                  <RotateCwIcon data-icon="inline-start" />
+                  重新加载
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.push("/workspace/reading")}
+                >
+                  返回列表
+                </Button>
+              </div>
+            </div>
+
+            {recommended.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-xs font-semibold text-muted-foreground">随便读一篇</p>
+                <ul className="flex flex-col gap-2">
+                  {recommended.map((item) => (
+                    <li key={item.articleKey}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-secondary"
+                        onClick={() => router.push(`/workspace/reading/${item.articleKey}`)}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
+                            {item.title}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            {item.category} · {item.cefrLevel}
+                          </span>
+                        </span>
+                        <ArrowRightIcon
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
 
   return (
     <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
