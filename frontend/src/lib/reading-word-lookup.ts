@@ -64,10 +64,7 @@ export function parseWordLookup(content: string, fallbackPhrase: string): Dictio
   } catch {
     throw new Error("查询结果不是有效 JSON")
   }
-  const record = (parsed && typeof parsed === "object" ? parsed : {}) as Record<
-    string,
-    unknown
-  >
+  const record = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>
   const pickString = (value: unknown): string | undefined =>
     typeof value === "string" && value.trim() ? value.trim() : undefined
 

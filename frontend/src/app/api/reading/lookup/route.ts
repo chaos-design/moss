@@ -10,9 +10,9 @@ import {
   createWordLookupMessages,
   normalizeWordLookupRequest,
   parseWordLookup,
+  type WordLookupRequest,
   wordLookupContextLimit,
   wordLookupWordLimit,
-  type WordLookupRequest,
 } from "@/lib/reading-word-lookup"
 import { isDemoMode } from "@/lib/runtime-mode"
 import {
@@ -45,7 +45,8 @@ function isValidRequest(value: unknown): value is LookupBody {
     candidate.word.trim().length > 0 &&
     candidate.word.length <= wordLookupWordLimit &&
     (candidate.context === undefined ||
-      (typeof candidate.context === "string" && candidate.context.length <= wordLookupContextLimit)) &&
+      (typeof candidate.context === "string" &&
+        candidate.context.length <= wordLookupContextLimit)) &&
     !("modelConfig" in candidate) &&
     isValidModelConfigEnvelope(candidate.modelConfigEnvelope)
   )

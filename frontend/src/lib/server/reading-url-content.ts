@@ -56,8 +56,7 @@ export async function fetchReadingUrlContent(url: string): Promise<UrlContent | 
   try {
     const response = await fetch(parsed.toString(), {
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; Moss-Reading/1.0; +learning-reader)",
+        "User-Agent": "Mozilla/5.0 (compatible; Moss-Reading/1.0; +learning-reader)",
         Accept: "text/html,application/xhtml+xml",
       },
       signal: AbortSignal.timeout(15_000),

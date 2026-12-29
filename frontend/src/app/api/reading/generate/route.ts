@@ -13,7 +13,6 @@ import {
   type ReadingGenerationRequest,
 } from "@/lib/reading-generation"
 import { isDemoMode } from "@/lib/runtime-mode"
-import { fetchReadingUrlContent } from "@/lib/server/reading-url-content"
 import {
   type BrowserModelConfig,
   isValidBrowserModelConfig,
@@ -21,6 +20,7 @@ import {
   resolveProviderConfig,
 } from "@/lib/server/browser-model-config"
 import { consumeSharedRateLimit } from "@/lib/server/rate-limit"
+import { fetchReadingUrlContent } from "@/lib/server/reading-url-content"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
 import { resolveSessionUser } from "@/lib/supabase/session"
 
@@ -41,7 +41,8 @@ function isValidRequest(value: unknown): value is GenerateBody {
   const candidate = value as Partial<GenerateBody>
   // 链接导入时 topic 为完整 URL（最长 500）；纯主题仍按 120 字以内。
   const topicLength = typeof candidate.topic === "string" ? candidate.topic.length : 0
-  const topicIsUrl = typeof candidate.topic === "string" && /^https?:\/\/\S+$/i.test(candidate.topic.trim())
+  const topicIsUrl =
+    typeof candidate.topic === "string" && /^https?:\/\/\S+$/i.test(candidate.topic.trim())
   return (
     typeof candidate.topic === "string" &&
     candidate.topic.trim().length > 0 &&

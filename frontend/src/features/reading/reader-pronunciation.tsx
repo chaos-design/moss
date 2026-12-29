@@ -48,16 +48,26 @@ export function ReaderPronunciation({
           <div
             key={value}
             className={cn(
-              "inline-flex min-w-0 items-center gap-1 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] px-1.5",
-              compact ? "h-6" : "h-7",
+              "inline-flex min-w-0 items-center gap-1 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] px-2",
+              compact ? "h-6" : "h-8",
               isSpeaking && "border-[var(--reader-accent)] bg-[var(--reader-accent-soft)]",
             )}
           >
-            <span className="shrink-0 font-sans text-[10px] font-semibold uppercase tracking-wide text-[var(--reader-muted)]">
+            <span
+              className={cn(
+                "shrink-0 font-sans font-semibold uppercase tracking-wide text-[var(--reader-muted)]",
+                compact ? "text-[10px]" : "text-[11px]",
+              )}
+            >
               {label}
             </span>
             {phonetic ? (
-              <span className="min-w-0 truncate font-mono text-[11px] text-[var(--reader-text)]">
+              <span
+                className={cn(
+                  "min-w-0 truncate font-mono text-[var(--reader-text)]",
+                  compact ? "text-[11px]" : "text-xs",
+                )}
+              >
                 {phonetic}
               </span>
             ) : null}
@@ -65,7 +75,10 @@ export function ReaderPronunciation({
               type="button"
               aria-label={isSpeaking ? `停止${label}发音` : `朗读${label}发音`}
               aria-pressed={isSpeaking}
-              className="flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-[var(--reader-surface)]"
+              className={cn(
+                "flex shrink-0 items-center justify-center rounded transition-colors hover:bg-[var(--reader-surface)]",
+                compact ? "size-5" : "size-6",
+              )}
               onClick={(event) => {
                 event.stopPropagation()
                 onSpeak(phrase, value)
@@ -74,7 +87,7 @@ export function ReaderPronunciation({
               {isSpeaking ? (
                 <Square className="size-2.5 text-[var(--reader-accent)]" />
               ) : (
-                <Volume2Icon className="size-3 text-[var(--reader-muted)]" />
+                <Volume2Icon className={compact ? "size-3" : "size-3.5"} aria-hidden="true" />
               )}
             </button>
           </div>

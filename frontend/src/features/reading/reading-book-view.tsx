@@ -1,7 +1,7 @@
 "use client"
 
 import { BookOpenIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { ReadingWordCard, type WordCardSpeech } from "@/features/reading/reading-word-card"
 import type { ReaderAnnotation } from "@/features/reading/use-reading-prefs"
 import { lookupReaderDictionary } from "@/lib/reader-dictionary"
@@ -112,23 +112,25 @@ export function ReadingBookView({
     }
   }, [peek])
 
-  const wordProps = {
-    onSelectWord,
-    onPeek: openPeek,
-    selectedWord,
-    textStyle,
-    annotation,
-    phraseHighlight,
-  }
+  const openPeek = useCallback(
+    (phrase: string, anchor: DOMRect, sentence: ReadingSentence, paragraphIndex: number) => {
+      setPeek({ phrase, anchor, sentence, paragraphIndex })
+    },
+    [],
+  )
+  const closePeek = useCallback(() => setPeek(null), [])
 
-  function openPeek(
-    phrase: string,
-    anchor: DOMRect,
-    sentence: ReadingSentence,
-    paragraphIndex: number,
-  ) {
-    setPeek({ phrase, anchor, sentence, paragraphIndex })
-  }
+  const wordProps = useMemo(
+    () => ({
+      onSelectWord,
+      onPeek: openPeek,
+      selectedWord,
+      textStyle,
+      annotation,
+      phraseHighlight,
+    }),
+    [onSelectWord, openPeek, selectedWord, textStyle, annotation, phraseHighlight],
+  )
 
   // 页宽：作用在正文容器的最大宽度。
   const pageWidthClass = { narrow: "max-w-2xl", medium: "max-w-3xl", wide: "max-w-4xl" }[
@@ -171,7 +173,7 @@ export function ReadingBookView({
             onImportPhrase={(phrase, sentence, paragraphIndex) =>
               onImportPhrase?.(phrase, sentence, paragraphIndex)
             }
-            onClose={() => setPeek(null)}
+            onClose={closePeek}
           />
         ) : null}
       </>
@@ -259,7 +261,7 @@ export function ReadingBookView({
           onImportPhrase={(phrase, sentence, paragraphIndex) =>
             onImportPhrase?.(phrase, sentence, paragraphIndex)
           }
-          onClose={() => setPeek(null)}
+          onClose={closePeek}
         />
       ) : null}
     </>
@@ -280,7 +282,7 @@ type WordProps = {
   phraseHighlight: boolean
 }
 
-function BookPage({
+const BookPage = memo(function BookPage({
   paragraph,
   onSelectWord,
   onPeek,
@@ -344,9 +346,18 @@ function BookPage({
       ) : null}
     </section>
   )
+})
+
+/** 选中/波浪下划线样式提升到模块级，避免每个词渲染都新建对象。 */
+const wavyStyle: React.CSSProperties = {
+  textDecorationLine: "underline",
+  textDecorationStyle: "wavy",
+  textDecorationColor: "var(--reader-wavy)",
+  textUnderlineOffset: 3,
+  textDecorationThickness: 1,
 }
 
-function SentenceWords({
+const SentenceWords = memo(function SentenceWords({
   sentence,
   paragraphIndex,
   onSelectWord,
@@ -358,41 +369,35 @@ function SentenceWords({
   sentence: ReadingSentence
   paragraphIndex: number
 }) {
-  const phrases = useMemo(
-    () => [...sentence.vocabulary.map((item) => item.text)].sort((a, b) => b.length - a.length),
-    [sentence.vocabulary],
-  )
-  const segments: Array<{ text: string; phrase: boolean }> = []
-  const pattern = phrases.length
-    ? new RegExp(
-        `(${phrases.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
-        "gi",
-      )
-    : null
-  if (pattern) {
-    for (const part of sentence.english.split(pattern)) {
-      if (!part) continue
-      segments.push({
-        text: part,
-        phrase: phrases.some((p) => p.toLowerCase() === part.toLowerCase()),
-      })
+  // 分词与释义索引只在句子内容变化时计算一次，避免每次选中词都重建正则与线性查找。
+  const { segments, noteMap } = useMemo(() => {
+    const phrases = sentence.vocabulary
+      .map((item) => item.text)
+      .sort((a, b) => b.length - a.length)
+    const notes = new Map<string, string | undefined>()
+    for (const item of sentence.vocabulary) {
+      notes.set(normalizeReadingPhrase(item.text), item.note)
     }
-  } else {
-    segments.push({ text: sentence.english, phrase: false })
-  }
+    const phraseSet = new Set(phrases.map((p) => p.toLowerCase()))
+    const result: Array<{ text: string; phrase: boolean }> = []
+    const pattern = phrases.length
+      ? new RegExp(
+          `(${phrases.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+          "gi",
+        )
+      : null
+    if (pattern) {
+      for (const part of sentence.english.split(pattern)) {
+        if (!part) continue
+        result.push({ text: part, phrase: phraseSet.has(part.toLowerCase()) })
+      }
+    } else {
+      result.push({ text: sentence.english, phrase: false })
+    }
+    return { segments: result, noteMap: notes }
+  }, [sentence.english, sentence.vocabulary])
 
-  function vocabNote(text: string): string | undefined {
-    const key = normalizeReadingPhrase(text)
-    return sentence.vocabulary.find((item) => normalizeReadingPhrase(item.text) === key)?.note
-  }
-
-  const wavyStyle: React.CSSProperties = {
-    textDecorationLine: "underline",
-    textDecorationStyle: "wavy",
-    textDecorationColor: "var(--reader-wavy)",
-    textUnderlineOffset: 3,
-    textDecorationThickness: 1,
-  }
+  const selectedLower = selectedWord.toLowerCase()
 
   return (
     <>
@@ -404,12 +409,12 @@ function SentenceWords({
                 type="button"
                 data-reader-word=""
                 className={cn(
-                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded-sm border border-transparent px-0.5 transition-colors hover:bg-[var(--reader-highlight-strong)]",
+                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded border border-transparent px-1 py-0.5 transition-colors hover:bg-[var(--reader-highlight-strong)]",
                   phraseHighlight &&
                     "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
                 )}
                 style={
-                  selectedWord.toLowerCase() === segment.text.toLowerCase()
+                  selectedLower === segment.text.toLowerCase()
                     ? {
                         ...wavyStyle,
                         background: "var(--reader-selected)",
@@ -453,9 +458,10 @@ function SentenceWords({
                 const core = match?.[2] ?? word
                 const trail = match?.[3] ?? ""
                 const clean = core.replace(/[^A-Za-z']/g, "")
-                const isSelected = selectedWord.toLowerCase() === clean.toLowerCase()
+                const isSelected = selectedLower === clean.toLowerCase()
                 const isVocab =
-                  Boolean(lookupReaderDictionary(clean)) || Boolean(vocabNote(core))
+                  Boolean(lookupReaderDictionary(clean)) ||
+                  noteMap.has(normalizeReadingPhrase(core))
                 const vocabStyle = isVocab
                   ? annotation === "opacity"
                     ? { opacity: 0.45 }
@@ -475,9 +481,9 @@ function SentenceWords({
                     {lead ? <span>{lead}</span> : null}
                     <button
                       type="button"
+                      data-reader-word=""
                       className={cn(
-                        "group relative rounded-sm border border-transparent px-px transition-colors",
-                        isVocab && "cursor-pointer",
+                        "group relative cursor-pointer rounded-sm border border-transparent px-0.5 py-px transition-colors hover:bg-[var(--reader-highlight)]",
                         vocabClass,
                         isSelected && "rounded bg-[var(--reader-selected)]",
                       )}
@@ -486,7 +492,17 @@ function SentenceWords({
                           ? { boxShadow: "inset 0 0 0 1.5px var(--reader-red)" }
                           : vocabStyle
                       }
-                      onClick={() => onSelectWord(clean, sentence, paragraphIndex)}
+                      onClick={(event) => {
+                        // 普通单词只弹浮窗查释义：不切右侧词表、不写阅读进度，
+                        // 避免逐词查询触发整篇重渲染与频繁本地/云端持久化。
+                        event.stopPropagation()
+                        onPeek(
+                          clean,
+                          event.currentTarget.getBoundingClientRect(),
+                          sentence,
+                          paragraphIndex,
+                        )
+                      }}
                     >
                       {core}
                     </button>
@@ -497,7 +513,7 @@ function SentenceWords({
       )}
     </>
   )
-}
+})
 
 /** 在整篇语篇里查某个词组的词汇备注（浮窗释义兜底）。 */
 function vocabNoteFor(phrase: string, article: ReadingArticle): string | undefined {

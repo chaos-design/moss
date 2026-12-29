@@ -2,7 +2,7 @@
 
 import { BookOpenTextIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ReaderToolbar } from "@/features/reading/reader-toolbar"
 import { ReadingAnalysisPanel } from "@/features/reading/reading-analysis-panel"
@@ -14,7 +14,7 @@ import { useReadingPrefs } from "@/features/reading/use-reading-prefs"
 import { useReadingState } from "@/features/reading/use-reading-state"
 import { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { useLocalTts } from "@/features/speech/use-local-tts"
-import { type EnglishAccent } from "@/lib/reader-dictionary"
+import type { EnglishAccent } from "@/lib/reader-dictionary"
 import { getPageSize } from "@/lib/reading-page"
 import { buildReadingSelection } from "@/lib/reading-selection"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
@@ -59,6 +59,19 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
     void task.catch(() => undefined).finally(() => setSpeaking(null))
   }
 
+  const selectWord = useCallback(
+    (word: string, fromSentence: ReadingSentence, paragraphIndex: number) => {
+      if (!word) return
+      setSelectedWord(word)
+      setSelectedSentence(fromSentence)
+      setSelectedParagraphIndex(paragraphIndex)
+      setPanelTab("words")
+      // 本地阅读标记，不写学习事件；学习事件只在「加入复习」时产生。
+      mark(`${article?.category ?? "通用"}:${word.toLocaleLowerCase()}`)
+    },
+    [article?.category, mark, setPanelTab],
+  )
+
   if (articlesLoading || !progress) {
     return <ReaderLoadingView />
   }
@@ -86,37 +99,32 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
 
   const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
 
-  function selectWord(word: string, fromSentence: ReadingSentence, paragraphIndex: number) {
-    if (!word) return
-    setSelectedWord(word)
-    setSelectedSentence(fromSentence)
-    setSelectedParagraphIndex(paragraphIndex)
-    setPanelTab("words")
-    // 本地阅读标记，不写学习事件；学习事件只在「加入复习」时产生。
-    mark(`${article?.category ?? "通用"}:${word.toLocaleLowerCase()}`)
-  }
-
   // 词组浮窗能力：快速导入表达库（来源句随导入带入），语音走本机 TTS 通道
-  // （朗读例句或词本身；服务不可用则静默降级）。
-  const wordCard: WordCardSpeech = {
-    onImport: (phrase, sentence, paragraphIndex) => {
-      setSelectedWord(phrase)
-      setSelectedSentence(sentence)
-      setSelectedParagraphIndex(paragraphIndex)
-      setCardImport({ phrase, sentence, paragraphIndex })
-    },
-    speak: speakWord,
-    stopSpeaking: () => {
-      stop()
-      setSpeaking(null)
-    },
-    speaking,
-    onAnalyze: (paragraphIndex) => {
-      setSelectedParagraphIndex(paragraphIndex)
-      setPanelTab("sentences")
-      setAnalysisTrigger((token) => token + 1)
-    },
-  }
+  // （朗读词本身；服务不可用则静默降级）。
+  const wordCard = useMemo<WordCardSpeech>(
+    () => ({
+      onImport: (phrase, sentence, paragraphIndex) => {
+        setSelectedWord(phrase)
+        setSelectedSentence(sentence)
+        setSelectedParagraphIndex(paragraphIndex)
+        setCardImport({ phrase, sentence, paragraphIndex })
+      },
+      speak: speakWord,
+      stopSpeaking: () => {
+        stop()
+        setSpeaking(null)
+      },
+      speaking,
+      onAnalyze: (paragraphIndex) => {
+        setSelectedParagraphIndex(paragraphIndex)
+        setPanelTab("sentences")
+        setAnalysisTrigger((token) => token + 1)
+      },
+    }),
+    // speakWord 依赖本机 TTS config，只在引擎配置变化时重建。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [speakWord, stop, speaking, setPanelTab],
+  )
 
   return (
     <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
@@ -169,7 +177,10 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
               const total = article.paragraphs.length
               if (total <= 0 || !progress) return
               const step = getPageSize(progress.view, total)
-              const next = Math.min(Math.max(0, progress.paragraphIndex + delta * step), total - 1)
+              const next = Math.min(
+                Math.max(0, progress.paragraphIndex + delta * step),
+                total - 1,
+              )
               goto(next, 0)
             }}
             wordCard={wordCard}

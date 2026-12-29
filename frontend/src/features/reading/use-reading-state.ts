@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAuth } from "@/components/auth-provider"
 import { loadCloudReadingProgress, saveCloudReadingProgress } from "@/lib/reading-client"
 import {
@@ -77,20 +77,26 @@ export function useReadingState(articleKey: string) {
     [userId],
   )
 
-  const actions = {
-    setMode: (mode: ReadingProgress["mode"]) => progress && commit(switchMode(progress, mode)),
-    setView: (view: ReadingProgress["view"]) => progress && commit(switchView(progress, view)),
-    goto: (paragraphIndex: number, sentenceIndex: number) =>
-      progress && commit(setPosition(progress, paragraphIndex, sentenceIndex)),
-    bookmark: (paragraphIndex: number) =>
-      progress && commit(toggleBookmark(progress, paragraphIndex)),
-    mark: (identity: string) => progress && commit(markExpression(progress, identity)),
-    hideTranslation: (hide: boolean) =>
-      progress && commit(toggleHideTranslation(progress, hide)),
-    get storageKey() {
-      return getReadingStorageKey(userId)
-    },
-  }
+  // 稳定动作引用：点词组时才写进度，避免正文 memo 子树因回调变化整体重渲染。
+  const actions = useMemo(
+    () => ({
+      setMode: (mode: ReadingProgress["mode"]) =>
+        progress && commit(switchMode(progress, mode)),
+      setView: (view: ReadingProgress["view"]) =>
+        progress && commit(switchView(progress, view)),
+      goto: (paragraphIndex: number, sentenceIndex: number) =>
+        progress && commit(setPosition(progress, paragraphIndex, sentenceIndex)),
+      bookmark: (paragraphIndex: number) =>
+        progress && commit(toggleBookmark(progress, paragraphIndex)),
+      mark: (identity: string) => progress && commit(markExpression(progress, identity)),
+      hideTranslation: (hide: boolean) =>
+        progress && commit(toggleHideTranslation(progress, hide)),
+      get storageKey() {
+        return getReadingStorageKey(userId)
+      },
+    }),
+    [progress, commit, userId],
+  )
 
   return { progress, ...actions }
 }

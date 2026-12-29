@@ -7,9 +7,10 @@ import {
   LoaderCircleIcon,
   PlusIcon,
   SparklesIcon,
+  XIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useLearningMemory } from "@/components/learning-memory-provider"
 import {
@@ -21,7 +22,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ReaderPronunciation } from "@/features/reading/reader-pronunciation"
+import {
+  ReaderPronunciation,
+  type SpeakingState,
+} from "@/features/reading/reader-pronunciation"
 import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-import"
 import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
@@ -29,7 +33,6 @@ import { expressionSceneCategoryLabels } from "@/lib/expression-library"
 import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
 import { createExpressionMemoryItemId } from "@/lib/memory"
 import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
-import { type SpeakingState } from "@/features/reading/reader-pronunciation"
 import type { ReadingAnalysisResult } from "@/lib/reading-analysis"
 import { requestReadingAnalysis } from "@/lib/reading-analysis-client"
 import { getReadingStats, normalizeReadingPhrase } from "@/lib/reading-page"
@@ -98,6 +101,11 @@ export function ReadingAnalysisPanel({
   const [analysis, setAnalysis] = useState<ReadingAnalysisResult | null>(null)
   const [analysisBusy, setAnalysisBusy] = useState(false)
   const [analysisError, setAnalysisError] = useState("")
+  // 分析区拖选英文后浮出的快捷加词组目标；只在 mouseup 时更新，不订阅全局 selectionchange。
+  const [pendingSelection, setPendingSelection] = useState<{
+    text: string
+    sentenceIndex: number
+  } | null>(null)
   const articleRef = useRef(article)
   articleRef.current = article
 
@@ -163,10 +171,13 @@ export function ReadingAnalysisPanel({
         sourceSentence: sentence,
       })
     : null
-  const stats = getReadingStats(article, progress, wordNotes.notes)
-  const totalSentences = article.paragraphs.reduce(
-    (sum, paragraph) => sum + paragraph.sentences.length,
-    0,
+  const stats = useMemo(
+    () => getReadingStats(article, progress, wordNotes.notes),
+    [article, progress, wordNotes.notes],
+  )
+  const totalSentences = useMemo(
+    () => article.paragraphs.reduce((sum, paragraph) => sum + paragraph.sentences.length, 0),
+    [article.paragraphs],
   )
   const readRatio = totalSentences > 0 ? progress.readSentences.length / totalSentences : 0
   const percent = Math.round(readRatio * 100)
@@ -174,10 +185,43 @@ export function ReadingAnalysisPanel({
   const remainingMinutes = Math.max(0, Math.round(totalMinutes * (1 - readRatio)))
   const totalTime = formatDuration(totalMinutes)
   const remainingTime = formatDuration(remainingMinutes)
-  const pageWords = collectPageWords(article, progress, wordNotes.notes)
+  const pageWords = useMemo(
+    () => collectPageWords(article, progress, wordNotes.notes),
+    [article, progress, wordNotes.notes],
+  )
   const learningCount = stats.markedExpressions
   const newCount = wordNotes.notes.length
   const unmarkedCount = Math.max(0, stats.uniqueVocabulary - learningCount - newCount)
+
+  function addPhraseQuickly(text: string, sentenceIndex: number) {
+    const phrase = text.trim()
+    if (!phrase) return
+    wordNotes.ensureNote(phrase, {
+      paragraphIndex: analysisParagraph,
+      sentenceIndex,
+    })
+    toast.success(`已把「${phrase}」加入词组收藏`)
+  }
+
+  function handleSentenceSelection(
+    event: React.MouseEvent<HTMLElement>,
+    sentenceIndex: number,
+  ) {
+    const selection = window.getSelection()
+    if (!selection || selection.isCollapsed) {
+      return
+    }
+    const raw = selection.toString().replace(/\s+/g, " ").trim()
+    const text = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "").trim()
+    // 只接受英文词/短语；纯中文或过长的整段内容不进入快捷加词组。
+    if (text.length < 2 || text.length > 80 || !/[A-Za-z]/.test(text)) {
+      return
+    }
+    if (selection.anchorNode && !event.currentTarget.contains(selection.anchorNode)) {
+      return
+    }
+    setPendingSelection({ text, sentenceIndex })
+  }
 
   function addToReview(phrase: string) {
     const match = phrase ? matchPhraseToLibrary(phrase) : null
@@ -373,7 +417,7 @@ export function ReadingAnalysisPanel({
 
         <TabsContent value="sentences" className="flex flex-col gap-3 p-3.5">
           {/* 控制栏吸顶：滚动逐句拆解时仍可切换段落与重新分析。 */}
-          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5">
+          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 pt-2">
             <div className="flex items-center gap-1.5">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
@@ -425,8 +469,7 @@ export function ReadingAnalysisPanel({
             <div className="flex flex-col gap-3 text-xs leading-5">
               {analysis.recommendations.length > 0 ? (
                 <section
-                  className="flex flex-col gap-2 rounded-md border border-[var(--reader-border)] border-l-2 border-l-[var(--reader-accent)] p-2.5"
-                  style={{ background: "var(--reader-accent-soft)" }}
+                  className="flex flex-col gap-2 rounded-md border border-[var(--reader-border)] border-l-2 border-l-[var(--reader-accent)] bg-[var(--reader-surface-2)] p-2.5"
                   aria-label="推荐掌握"
                 >
                   <div className="flex items-center gap-1.5">
@@ -447,38 +490,35 @@ export function ReadingAnalysisPanel({
                       return (
                         <li key={index} className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1.5">
-                            <mark className="w-fit rounded-sm bg-[var(--reader-highlight-strong)] px-1 font-serif text-xs font-semibold text-[var(--reader-text)]">
+                            <mark className="w-fit min-w-0 rounded-sm bg-[var(--reader-highlight-strong)] px-1 font-serif text-xs font-semibold text-[var(--reader-text)]">
                               {item.text}
                             </mark>
                             <button
                               type="button"
+                              title={saved ? "已在词组中" : "加入词组"}
                               aria-label={
                                 saved ? `${item.text} 已在词组中` : `把 ${item.text} 加入词组`
                               }
                               aria-pressed={saved}
+                              disabled={saved}
                               onClick={() => {
-                                if (saved) {
-                                  return
-                                }
                                 wordNotes.ensureNote(item.text, {
                                   paragraphIndex: analysisParagraph,
                                   sentenceIndex: 0,
                                 })
-                                onTabChange("words")
                                 toast.success(`已把「${item.text}」加入词组收藏`)
                               }}
-                              className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-[var(--reader-border)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface-2)]"
+                              className="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface)] disabled:opacity-60"
                             >
                               {saved ? (
-                                <CheckIcon className="size-2.5" aria-hidden="true" />
+                                <CheckIcon className="size-3.5" aria-hidden="true" />
                               ) : (
-                                <PlusIcon className="size-2.5" aria-hidden="true" />
+                                <PlusIcon className="size-3.5" aria-hidden="true" />
                               )}
-                              {saved ? "已收藏" : "加入词组"}
                             </button>
                           </div>
                           {item.reason ? (
-                            <span className="text-[11px] leading-4 text-[var(--reader-muted)]">
+                            <span className="text-xs leading-5 text-[var(--reader-muted)]">
                               {item.reason}
                             </span>
                           ) : null}
@@ -514,16 +554,53 @@ export function ReadingAnalysisPanel({
               ) : null}
 
               <div className="flex flex-col gap-2">
-                <p className="sticky top-[92px] z-[5] -mx-1 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-1 pb-1.5 pt-1 text-xs font-semibold text-[var(--reader-text)]">
+                <p className="border-b border-[var(--reader-border)] pb-1.5 pt-1 text-xs font-semibold text-[var(--reader-text)]">
                   逐句句法拆解
+                  <span className="ml-1.5 font-normal text-[var(--reader-muted)]">
+                    拖选英文可快速加入词组
+                  </span>
                 </p>
                 {analysis.sentences.map((item, index) => (
-                  <div
+                  <fieldset
                     key={`${item.index}-${index}`}
-                    className="flex flex-col gap-1.5 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] p-2.5"
+                    aria-label={`第 ${index + 1} 句句法拆解`}
+                    onMouseUp={(event) => handleSentenceSelection(event, index)}
+                    className="flex min-w-0 flex-col gap-1.5 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface-2)] p-2.5"
                   >
-                    <p className="font-serif text-xs leading-5 text-[var(--reader-text)]">
-                      <span className="mr-1 inline-flex size-4 items-center justify-center rounded-sm bg-[var(--reader-accent-soft)] font-mono text-[10px] font-semibold text-[var(--reader-accent)]">
+                    {pendingSelection?.sentenceIndex === index ? (
+                      <div className="flex items-center gap-1.5 rounded-md border border-[var(--reader-border)] bg-[var(--reader-surface)] px-2 py-1.5 text-xs">
+                        <span className="min-w-0 flex-1 truncate font-medium text-[var(--reader-text)]">
+                          {pendingSelection.text}
+                        </span>
+                        <button
+                          type="button"
+                          title="加入词组"
+                          aria-label={`把 ${pendingSelection.text} 加入词组`}
+                          onClick={() => {
+                            addPhraseQuickly(pendingSelection.text, index)
+                            setPendingSelection(null)
+                            window.getSelection()?.removeAllRanges()
+                          }}
+                          className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface-2)]"
+                        >
+                          <PlusIcon className="size-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          title="取消"
+                          aria-label="取消选中"
+                          onClick={() => {
+                            setPendingSelection(null)
+                            window.getSelection()?.removeAllRanges()
+                          }}
+                          className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--reader-muted)] transition-colors hover:bg-[var(--reader-surface-2)]"
+                        >
+                          <XIcon className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : null}
+                    <p className="font-serif text-[13px] leading-6 text-[var(--reader-text)]">
+                      <span className="mr-1 inline-flex size-4 items-center justify-center rounded-sm bg-[var(--reader-accent-soft)] align-middle font-mono text-[10px] font-semibold text-[var(--reader-accent)]">
                         {index + 1}
                       </span>
                       {highlightExpressions(
@@ -532,7 +609,7 @@ export function ReadingAnalysisPanel({
                       )}
                     </p>
                     {item.translation ? (
-                      <p className="text-xs leading-5 text-[var(--reader-muted)]" lang="zh">
+                      <p className="text-[13px] leading-6 text-[var(--reader-muted)]" lang="zh">
                         {item.translation}
                       </p>
                     ) : null}
@@ -546,22 +623,52 @@ export function ReadingAnalysisPanel({
                           重点表达
                         </p>
                         <ul className="flex flex-col gap-1">
-                          {item.keyExpressions.map((entry, keyIndex) => (
-                            <li key={keyIndex} className="text-xs leading-5">
-                              <mark className="rounded-sm bg-[var(--reader-highlight)] px-1 font-medium text-[var(--reader-text)]">
-                                {entry.text}
-                              </mark>
-                              {entry.note ? (
-                                <span className="text-[var(--reader-muted)]">
-                                  ：{entry.note}
-                                </span>
-                              ) : null}
-                            </li>
-                          ))}
+                          {item.keyExpressions.map((entry, keyIndex) => {
+                            const saved = wordNotes.notes.some(
+                              (note) =>
+                                note.normalizedPhrase === normalizeReadingPhrase(entry.text),
+                            )
+                            return (
+                              <li
+                                key={keyIndex}
+                                className="flex items-center gap-1 text-[13px] leading-6"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <mark className="rounded-sm bg-[var(--reader-highlight)] px-1 font-medium text-[var(--reader-text)]">
+                                    {entry.text}
+                                  </mark>
+                                  {entry.note ? (
+                                    <span className="text-[var(--reader-muted)]">
+                                      ：{entry.note}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <button
+                                  type="button"
+                                  title={saved ? "已在词组中" : "加入词组"}
+                                  aria-label={
+                                    saved
+                                      ? `${entry.text} 已在词组中`
+                                      : `把 ${entry.text} 加入词组`
+                                  }
+                                  aria-pressed={saved}
+                                  disabled={saved}
+                                  onClick={() => addPhraseQuickly(entry.text, index)}
+                                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface)] disabled:opacity-50"
+                                >
+                                  {saved ? (
+                                    <CheckIcon className="size-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <PlusIcon className="size-3.5" aria-hidden="true" />
+                                  )}
+                                </button>
+                              </li>
+                            )
+                          })}
                         </ul>
                       </div>
                     ) : null}
-                  </div>
+                  </fieldset>
                 ))}
               </div>
             </div>

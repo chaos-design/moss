@@ -3,15 +3,21 @@
 import { FileUpIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { ReaderPronunciation, type SpeakingState } from "@/features/reading/reader-pronunciation"
-import { requestWordLookup } from "@/lib/reading-client"
+import {
+  ReaderPronunciation,
+  type SpeakingState,
+} from "@/features/reading/reader-pronunciation"
 import {
   type DictionaryEntry,
   type EnglishAccent,
   lookupReaderDictionary,
 } from "@/lib/reader-dictionary"
+import { requestWordLookup } from "@/lib/reading-client"
 import type { ReadingSentence } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
+
+// 同一词反复点击不重复请求 AI；失败只做短时缓存，允许后续重试。
+const wordLookupCache = new Map<string, { entry: DictionaryEntry | null; at: number }>()
 
 /** 浮窗能力注入：正文视图只传数据，动作（快速导入/语音/句法分析）由工作区接线。 */
 export type WordCardSpeech = {
@@ -73,19 +79,39 @@ export function ReadingWordCard({
 
   const entry = lookupReaderDictionary(phrase)
   useEffect(() => {
+    let active = true
     setAiEntry(null)
     if (entry) {
       return
     }
-    const controller = new AbortController()
+    const cached = wordLookupCache.get(phrase)
+    if (cached?.entry) {
+      setAiEntry(cached.entry)
+      return
+    }
+    if (cached && Date.now() - cached.at < 30_000) {
+      return
+    }
     setAiQuerying(true)
     requestWordLookup({ word: phrase, context })
-      .then((result) => setAiEntry(result))
+      .then((result) => {
+        wordLookupCache.set(phrase, { entry: result, at: Date.now() })
+        if (active) {
+          setAiEntry(result)
+        }
+      })
       .catch(() => {
         // 查询失败静默回退：仍展示语篇自带释义（note），不报错打扰阅读。
+        wordLookupCache.set(phrase, { entry: null, at: Date.now() })
       })
-      .finally(() => setAiQuerying(false))
-    return () => controller.abort()
+      .finally(() => {
+        if (active) {
+          setAiQuerying(false)
+        }
+      })
+    return () => {
+      active = false
+    }
   }, [phrase, entry, context])
   const resolvedEntry = entry ?? aiEntry
 
@@ -122,32 +148,35 @@ export function ReadingWordCard({
 
   const rawSenses = (entry ?? aiEntry)?.senses ?? (note ? [{ pos: "释义", meaning: note }] : [])
   // 相同词性合并为一行（用「；」拼接释义），不同词性各自独立成行。
-  const groupedSenses = rawSenses.reduce<Array<{ pos: string; meaning: string }>>((groups, sense) => {
-    const target = groups.find((group) => group.pos === sense.pos)
-    if (target) {
-      target.meaning += `；${sense.meaning}`
-    } else {
-      groups.push({ ...sense })
-    }
-    return groups
-  }, [])
+  const groupedSenses = rawSenses.reduce<Array<{ pos: string; meaning: string }>>(
+    (groups, sense) => {
+      const target = groups.find((group) => group.pos === sense.pos)
+      if (target) {
+        target.meaning += `；${sense.meaning}`
+      } else {
+        groups.push({ ...sense })
+      }
+      return groups
+    },
+    [],
+  )
 
   return createPortal(
     <div
       ref={cardRef}
       data-reader-card=""
       className={cn(
-        "reader-root reader-word-card fixed z-50 hidden flex-col gap-1.5 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-3 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
+        "reader-root reader-word-card fixed z-50 hidden flex-col gap-2.5 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-4 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
         pos && "flex",
       )}
       style={{
         top: pos?.top,
         left: pos?.left,
-        width: "min(360px, calc(100vw - 16px))",
+        width: "min(400px, calc(100vw - 16px))",
       }}
     >
       <div className="flex items-start justify-between gap-3">
-        <span className="min-w-0 flex-1 break-words text-base font-semibold leading-6 text-[var(--reader-text)]">
+        <span className="min-w-0 flex-1 break-words text-lg font-semibold leading-7 text-[var(--reader-text)]">
           {phrase}
         </span>
         <div className="flex shrink-0 items-center gap-0.5">
@@ -160,9 +189,7 @@ export function ReadingWordCard({
       <ReaderPronunciation
         phrase={phrase}
         entry={resolvedEntry ?? undefined}
-        speaking={
-          speaking?.phrase === phrase ? speaking : null
-        }
+        speaking={speaking?.phrase === phrase ? speaking : null}
         onSpeak={(text, accent) =>
           speaking?.phrase === phrase && speaking.accent === accent
             ? stopSpeaking()
@@ -171,17 +198,17 @@ export function ReadingWordCard({
       />
 
       {aiQuerying ? (
-        <p className="text-[11px] leading-4 text-[var(--reader-muted)]">正在查询释义…</p>
+        <p className="text-xs leading-5 text-[var(--reader-muted)]">正在查询释义…</p>
       ) : null}
 
       {groupedSenses.length > 0 ? (
-        <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-1.5">
+        <div className="flex flex-col gap-1.5 border-t border-[var(--reader-border)] pt-2">
           {groupedSenses.map((sense, index) => (
             <div key={index} className="flex items-start gap-2">
-              <span className="shrink-0 whitespace-nowrap rounded-sm bg-[var(--reader-surface-2)] px-1.5 py-0.5 font-sans text-[10px] leading-4 text-[var(--reader-muted)]">
+              <span className="shrink-0 whitespace-nowrap rounded-sm bg-[var(--reader-surface-2)] px-1.5 py-0.5 font-sans text-[11px] leading-5 text-[var(--reader-muted)]">
                 {sense.pos}
               </span>
-              <span className="min-w-0 flex-1 break-words text-xs leading-5 text-[var(--reader-text)]">
+              <span className="min-w-0 flex-1 break-words text-[13px] leading-6 text-[var(--reader-text)]">
                 {sense.meaning}
               </span>
             </div>
@@ -190,34 +217,36 @@ export function ReadingWordCard({
       ) : null}
 
       {resolvedEntry?.example ? (
-        <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-1.5 text-[11px] leading-4">
-          <span className="font-serif italic text-[var(--reader-text)]">{resolvedEntry.example}</span>
+        <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-2 text-xs leading-5">
+          <span className="font-serif italic text-[var(--reader-text)]">
+            {resolvedEntry.example}
+          </span>
           <span className="text-[var(--reader-muted)]">{resolvedEntry.exampleTranslation}</span>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-1 border-t border-[var(--reader-border)] pt-1.5">
+      <div className="flex flex-wrap items-center gap-1 border-t border-[var(--reader-border)] pt-2">
         <button
           type="button"
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[var(--reader-text)] transition-colors hover:bg-[var(--reader-surface-2)]"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--reader-text)] transition-colors hover:bg-[var(--reader-surface-2)]"
           onClick={(event) => {
             event.stopPropagation()
             onImport()
           }}
         >
-          <FileUpIcon className="size-3.5" aria-hidden="true" />
+          <FileUpIcon className="size-4" aria-hidden="true" />
           导入表达库
         </button>
         {onAnalyze ? (
           <button
             type="button"
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface-2)]"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface-2)]"
             onClick={(event) => {
               event.stopPropagation()
               onAnalyze?.(paragraphIndex)
             }}
           >
-            <SparklesIcon className="size-3.5" aria-hidden="true" />
+            <SparklesIcon className="size-4" aria-hidden="true" />
             整段句法分析
           </button>
         ) : null}

@@ -77,8 +77,14 @@ describe("ReadingBookView", () => {
     expect(screen.getByLabelText("第 3 段")).toBeDefined()
   })
 
-  it("renders paired pages and reports the source paragraph on word click", () => {
+  it("renders paired pages and opens the lookup card for any word without writing progress", () => {
     const onSelectWord = vi.fn()
+    const wordCard = {
+      onImport: vi.fn(),
+      speak: vi.fn(),
+      stopSpeaking: vi.fn(),
+      onAnalyze: vi.fn(),
+    }
     render(
       <ReadingBookView
         article={article}
@@ -86,16 +92,16 @@ describe("ReadingBookView", () => {
         onSelectWord={onSelectWord}
         selectedWord=""
         fontSize={19}
+        wordCard={wordCard}
       />,
     )
     expect(screen.getByLabelText("左页：第 3 段")).toBeDefined()
     expect(screen.getByText("本页仅一段")).toBeDefined()
 
     fireEvent.click(screen.getAllByRole("button", { name: "Alpha" })[0])
-    expect(onSelectWord).toHaveBeenCalledWith(
-      "Alpha",
-      expect.objectContaining({ english: "Alpha paragraph 2." }),
-      2,
-    )
+    // 普通单词只弹浮窗查释义，不切右侧词表、不写阅读进度。
+    expect(onSelectWord).not.toHaveBeenCalled()
+    expect(document.querySelector("[data-reader-card]")?.textContent).toContain("Alpha")
+    expect(wordCard.stopSpeaking).not.toHaveBeenCalled()
   })
 })
