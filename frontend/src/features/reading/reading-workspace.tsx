@@ -77,22 +77,40 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   }
 
   if (!article) {
+    // 局部空态：保留顶部工具栏（含退回列表入口），空提示只落在正文区，不做全屏页。
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-3 px-6 text-center">
-        <BookOpenTextIcon className="size-8 text-muted-foreground" aria-hidden="true" />
-        <p className="font-serif text-lg font-semibold">语篇加载失败</p>
-        <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-          未能载入该语篇，可能是本机缓存已清理或云端同步尚未完成。可重试加载，或返回语篇列表重新打开。
-        </p>
-        <div className="mt-1 flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => reloadArticles()}>
-            <RotateCwIcon data-icon="inline-start" />
-            重新加载
-          </Button>
-          <Button type="button" size="sm" onClick={() => router.push("/workspace/reading")}>
-            语篇列表
-          </Button>
-        </div>
+      <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
+        <ReaderToolbar
+          title={articleKey}
+          onBack={() => router.push("/workspace/reading")}
+          view={progress?.view ?? "scroll"}
+          onViewChange={() => undefined}
+          prefs={prefs}
+          onPrefsChange={updatePrefs}
+        />
+        <main className="flex min-h-[52svh] flex-1 items-center justify-center px-6">
+          <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+            <BookOpenTextIcon className="size-8 text-muted-foreground" aria-hidden="true" />
+            <p className="font-serif text-lg font-semibold">语篇加载失败</p>
+            <p className="text-sm leading-6 text-muted-foreground">
+              未能载入该语篇，可能是本机缓存已清理或云端同步尚未完成。可重试加载，或返回语篇列表重新打开。
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => reloadArticles()}
+              >
+                <RotateCwIcon data-icon="inline-start" />
+                重新加载
+              </Button>
+              <Button type="button" size="sm" onClick={() => router.push("/workspace/reading")}>
+                语篇列表
+              </Button>
+            </div>
+          </div>
+        </main>
       </div>
     )
   }
