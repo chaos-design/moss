@@ -1,6 +1,6 @@
 "use client"
 
-import { FileUpIcon, SparklesIcon, XIcon } from "lucide-react"
+import { FileUpIcon, RefreshCwIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import {
@@ -78,7 +78,7 @@ export function ReadingWordCard({
   const [aiQuerying, setAiQuerying] = useState(false)
 
   const entry = lookupReaderDictionary(phrase)
-  useEffect(() => {
+  const runLookup = () => {
     let active = true
     setAiEntry(null)
     if (entry) {
@@ -112,7 +112,13 @@ export function ReadingWordCard({
     return () => {
       active = false
     }
-  }, [phrase, entry, context])
+  }
+  useEffect(runLookup, [phrase, entry, context])
+  // 重搜：清掉本词缓存（含失败占位）立即重新查询，例句缺失时可补全。
+  function reQuery() {
+    wordLookupCache.delete(phrase)
+    runLookup()
+  }
   const resolvedEntry = entry ?? aiEntry
 
   // 按锚点位置自适应：上方放不下就翻到下方；左右夹取到视口内。
@@ -248,6 +254,19 @@ export function ReadingWordCard({
           >
             <SparklesIcon className="size-4" aria-hidden="true" />
             整段句法分析
+          </button>
+        ) : null}
+        {!entry && !aiQuerying ? (
+          <button
+            type="button"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--reader-muted)] transition-colors hover:bg-[var(--reader-surface-2)]"
+            onClick={(event) => {
+              event.stopPropagation()
+              reQuery()
+            }}
+          >
+            <RefreshCwIcon className="size-3.5" aria-hidden="true" />
+            重新查询
           </button>
         ) : null}
       </div>

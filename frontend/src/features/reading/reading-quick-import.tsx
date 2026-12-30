@@ -200,16 +200,17 @@ export function ReadingQuickImportDialog({
         </DialogHeader>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
+          {/* 来源置顶：无论是否已生成，语篇与原句始终在最上面，导入后一眼可追溯。 */}
+          <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/40 px-3 py-2.5">
+            <p className="text-[11px] text-muted-foreground">来源</p>
+            <p className="text-sm font-medium">来自「{selection.articleKey}」</p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              {selection.sourceSentence}
+            </p>
+          </div>
+
           {!value ? (
             <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/40 px-3 py-2.5">
-                <p className="text-[11px] text-muted-foreground">来源句</p>
-                <p className="text-sm font-medium">{phrase}</p>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  来自「{selection.articleKey}」：{selection.sourceSentence}
-                </p>
-              </div>
-
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -242,12 +243,30 @@ export function ReadingQuickImportDialog({
 
           {value ? (
             <div className="flex flex-col gap-4">
+              {/* 来源：置顶，导入后一眼追溯该词组来自哪个语篇原句 */}
+              <section className="flex flex-col gap-2">
+                <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
+                  来源
+                </p>
+                <Field>
+                  <FieldLabel>来源说明</FieldLabel>
+                  <Textarea
+                    rows={2}
+                    value={value.origin ?? ""}
+                    onChange={(event) => setField("origin", event.target.value)}
+                  />
+                  <FieldDescription>
+                    来源语篇与原句已自动带入，可继续补充词源。
+                  </FieldDescription>
+                </Field>
+              </section>
+
               {/* 分类：三个下拉单行并排，语境与类型一眼可辨 */}
               <section className="flex flex-col gap-2">
                 <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
                   分类
                 </p>
-                <FieldGroup className="grid gap-3 sm:grid-cols-3">
+                <FieldGroup className="grid gap-3">
                   <Field>
                     <FieldLabel>场景分类</FieldLabel>
                     <Select
@@ -323,7 +342,7 @@ export function ReadingQuickImportDialog({
                 <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
                   语义
                 </p>
-                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                <FieldGroup className="grid gap-3">
                   <Field>
                     <FieldLabel>含义</FieldLabel>
                     <Textarea
@@ -349,7 +368,7 @@ export function ReadingQuickImportDialog({
                 <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
                   例句
                 </p>
-                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                <FieldGroup className="grid gap-3">
                   <Field>
                     <FieldLabel>英文例句</FieldLabel>
                     <Textarea
@@ -375,7 +394,7 @@ export function ReadingQuickImportDialog({
                 <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
                   用法与记忆
                 </p>
-                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                <FieldGroup className="grid gap-3">
                   <Field>
                     <FieldLabel>用法</FieldLabel>
                     <Textarea
@@ -395,24 +414,6 @@ export function ReadingQuickImportDialog({
                     />
                   </Field>
                 </FieldGroup>
-              </section>
-
-              {/* 来源：整行，带自动带入说明 */}
-              <section className="flex flex-col gap-2">
-                <p className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
-                  来源
-                </p>
-                <Field>
-                  <FieldLabel>来源说明</FieldLabel>
-                  <Textarea
-                    rows={2}
-                    value={value.origin ?? ""}
-                    onChange={(event) => setField("origin", event.target.value)}
-                  />
-                  <FieldDescription>
-                    来源语篇与原句已自动带入，可继续补充词源。
-                  </FieldDescription>
-                </Field>
               </section>
 
               <div className="flex flex-col gap-2">

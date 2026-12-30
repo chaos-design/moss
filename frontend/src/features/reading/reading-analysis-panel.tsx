@@ -266,7 +266,7 @@ export function ReadingAnalysisPanel({
             <TabsTrigger
               key={value}
               value={value}
-              className="h-full flex-1 rounded-none text-xs font-normal text-[var(--reader-muted)] hover:!text-[var(--reader-text)] data-[active]:text-[var(--reader-accent)] data-[active]:hover:!text-[var(--reader-accent)]"
+              className="h-full flex-1 rounded-none text-xs font-normal text-[var(--reader-muted)] hover:!text-[var(--reader-text)] data-[active]:text-[var(--reader-accent)] data-[active]:hover:!text-[var(--reader-accent)] after:!bottom-0 after:!h-[2px] after:!bg-[var(--reader-accent)]"
             >
               {label}
             </TabsTrigger>
@@ -423,6 +423,7 @@ export function ReadingAnalysisPanel({
 
         <TabsContent value="sentences" className="flex flex-col gap-3 px-3.5 pb-3.5">
           {/* 控制栏吸顶：与 tab 栏无缝贴合（无顶部 padding 空隙），滚动不透出、不抖动。 */}
+          {/* 控制栏吸顶：aside 自身滚动、tab 栏（h-10）吸顶，控制栏 top-10 紧贴其下，无缝不透出。 */}
           <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 pt-2 shadow-[0_1px_0_var(--reader-surface),0_4px_8px_-6px_rgba(0,0,0,0.25)]">
             <div className="flex items-center gap-1.5">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
