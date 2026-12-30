@@ -4,8 +4,12 @@ import {
   BookmarkIcon,
   CheckIcon,
   ChevronRightIcon,
+  LibraryIcon,
   LoaderCircleIcon,
+  MessageCircleIcon,
   PlusIcon,
+  RepeatIcon,
+  SaveIcon,
   SparklesIcon,
   XIcon,
 } from "lucide-react"
@@ -95,6 +99,8 @@ export function ReadingAnalysisPanel({
   const [importOpen, setImportOpen] = useState(false)
   // 快速导入弹窗针对哪一行词：空串表示沿用当前正文选中词。
   const [importPhrase, setImportPhrase] = useState("")
+  // 加入词组入口（推荐/拖选/重点表达）：弹窗打开即自动 AI 生成，人工确认后提交。
+  const [importAutoGenerate, setImportAutoGenerate] = useState(false)
   // 词表行级展开：各行独立，可同时展开，不互斥。键为归一化词。
   const [expandedWords, setExpandedWords] = useState<Set<string>>(new Set())
   const [analysisParagraph, setAnalysisParagraph] = useState(analysisParagraphIndex ?? 0)
@@ -193,14 +199,14 @@ export function ReadingAnalysisPanel({
   const newCount = wordNotes.notes.length
   const unmarkedCount = Math.max(0, stats.uniqueVocabulary - learningCount - newCount)
 
-  function addPhraseQuickly(text: string, sentenceIndex: number) {
+  function addPhraseQuickly(text: string) {
     const phrase = text.trim()
     if (!phrase) return
-    wordNotes.ensureNote(phrase, {
-      paragraphIndex: analysisParagraph,
-      sentenceIndex,
-    })
-    toast.success(`已把「${phrase}」加入词组收藏`)
+    // 统一走导入弹窗：自动 AI 生成完整数据，人工确认后再写入词组收藏。
+    setImportPhrase(phrase)
+    setImportAutoGenerate(true)
+    setImportOpen(true)
+    setPendingSelection(null)
   }
 
   function handleSentenceSelection(
@@ -415,9 +421,9 @@ export function ReadingAnalysisPanel({
           />
         </TabsContent>
 
-        <TabsContent value="sentences" className="flex flex-col gap-3 p-3.5">
-          {/* 控制栏吸顶：滚动逐句拆解时仍可切换段落与重新分析。 */}
-          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 pt-2">
+        <TabsContent value="sentences" className="flex flex-col gap-3 px-3.5 pb-3.5">
+          {/* 控制栏吸顶：与 tab 栏无缝贴合（无顶部 padding 空隙），滚动不透出、不抖动。 */}
+          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 pt-2 shadow-[0_1px_0_var(--reader-surface),0_4px_8px_-6px_rgba(0,0,0,0.25)]">
             <div className="flex items-center gap-1.5">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
@@ -502,11 +508,10 @@ export function ReadingAnalysisPanel({
                               aria-pressed={saved}
                               disabled={saved}
                               onClick={() => {
-                                wordNotes.ensureNote(item.text, {
-                                  paragraphIndex: analysisParagraph,
-                                  sentenceIndex: 0,
-                                })
-                                toast.success(`已把「${item.text}」加入词组收藏`)
+                                // 不直接添加：打开导入弹窗，弹窗内 AI 生成完整数据，人工确认后提交。
+                                setImportPhrase(item.text)
+                                setImportAutoGenerate(true)
+                                setImportOpen(true)
                               }}
                               className="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface)] disabled:opacity-60"
                             >
@@ -577,7 +582,7 @@ export function ReadingAnalysisPanel({
                           title="加入词组"
                           aria-label={`把 ${pendingSelection.text} 加入词组`}
                           onClick={() => {
-                            addPhraseQuickly(pendingSelection.text, index)
+                            addPhraseQuickly(pendingSelection.text)
                             setPendingSelection(null)
                             window.getSelection()?.removeAllRanges()
                           }}
@@ -653,7 +658,7 @@ export function ReadingAnalysisPanel({
                                   }
                                   aria-pressed={saved}
                                   disabled={saved}
-                                  onClick={() => addPhraseQuickly(entry.text, index)}
+                                  onClick={() => addPhraseQuickly(entry.text)}
                                   className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--reader-accent)] transition-colors hover:bg-[var(--reader-surface)] disabled:opacity-50"
                                 >
                                   {saved ? (
@@ -790,7 +795,14 @@ export function ReadingAnalysisPanel({
         <ReadingQuickImportDialog
           selection={selection}
           open={importOpen}
-          onOpenChange={setImportOpen}
+          autoGenerate={importAutoGenerate}
+          onOpenChange={(nextOpen) => {
+            setImportOpen(nextOpen)
+            if (!nextOpen) {
+              setImportAutoGenerate(false)
+              setImportPhrase("")
+            }
+          }}
         />
       ) : null}
     </aside>
@@ -822,20 +834,23 @@ function WordDetailActions({
           ) : null}
         </>
       ) : null}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex items-center gap-1 whitespace-nowrap">
         {matchedItem ? (
           <button
             type="button"
-            className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] font-medium text-white"
+            title="加入间隔复习"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-white"
             style={{ background: "var(--reader-accent)" }}
             onClick={onAddToReview}
           >
+            <RepeatIcon className="size-3.5" aria-hidden="true" />
             加入复习
           </button>
         ) : (
           <button
             type="button"
-            className="inline-flex h-7 items-center rounded-md border px-2.5 text-[11px]"
+            title="快速导入表达库"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11px]"
             style={{
               borderColor: "var(--reader-accent)",
               color: "var(--reader-accent)",
@@ -843,22 +858,27 @@ function WordDetailActions({
             }}
             onClick={onImport}
           >
-            快速导入表达库
+            <SaveIcon className="size-3.5" aria-hidden="true" />
+            导入词库
           </button>
         )}
         <button
           type="button"
-          className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
+          title="带入 AI 会话练习"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
           onClick={onGoConversation}
         >
-          带入会话
+          <MessageCircleIcon className="size-3.5" aria-hidden="true" />
+          会话
         </button>
         <button
           type="button"
-          className="inline-flex h-7 items-center rounded-md px-2.5 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
+          title="打开表达库"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-[var(--reader-muted)] transition-colors hover:text-[var(--reader-text)]"
           onClick={onGoExpressions}
         >
-          去表达库
+          <LibraryIcon className="size-3.5" aria-hidden="true" />
+          词库
         </button>
       </div>
     </div>

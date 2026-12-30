@@ -1,7 +1,7 @@
 "use client"
 
 import { LoaderCircleIcon, PlusIcon, SaveIcon, SparklesIcon, XIcon } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth-provider"
 import { Button } from "@/components/ui/button"
@@ -56,12 +56,15 @@ export function ReadingQuickImportDialog({
   open,
   onOpenChange,
   onStored,
+  autoGenerate = false,
 }: {
   selection: ReadingSelection
   open: boolean
   onOpenChange: (open: boolean) => void
   /** 成功后回调，调用方据此刷新词库缓存 / 提示。 */
   onStored?: () => void
+  /** 打开后自动跑一次 AI 生成（推荐词组入口：点击即生成，人工确认再提交）。 */
+  autoGenerate?: boolean
 }) {
   const { status, requireSignIn } = useAuth()
   const [draft, setDraft] = useState<ExpressionGeneratedItem | null>(null)
@@ -70,6 +73,14 @@ export function ReadingQuickImportDialog({
   const [error, setError] = useState("")
 
   const phrase = selection.phrase
+
+  // 自动 AI 生成：推荐词组入口打开弹窗即生成完整数据，生成后仍需人工确认再提交。
+  useEffect(() => {
+    if (autoGenerate && open && !draft) {
+      void generate()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoGenerate, open, phrase])
 
   async function generate() {
     setGenerating(true)

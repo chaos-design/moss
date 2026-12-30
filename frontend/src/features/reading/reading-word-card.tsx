@@ -217,7 +217,7 @@ export function ReadingWordCard({
       ) : null}
 
       {resolvedEntry?.example ? (
-        <div className="flex flex-col gap-0.5 border-t border-[var(--reader-border)] pt-2 text-xs leading-5">
+        <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-2 text-[13px] leading-6">
           <span className="font-serif italic text-[var(--reader-text)]">
             {resolvedEntry.example}
           </span>
