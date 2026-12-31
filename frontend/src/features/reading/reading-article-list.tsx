@@ -210,8 +210,13 @@ export function ReadingArticleList() {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button type="button" variant="outline" className="min-w-28 justify-between">
-                等级{levels.length > 0 ? ` ${levels.length}` : ""}
+              <Button type="button" variant="outline" className="min-w-28 justify-between gap-2">
+                <span className="truncate">
+                  等级
+                  {levels.length > 0
+                    ? ` ${levels.slice(0, 2).join(" ") + (levels.length > 2 ? ` 等${levels.length}项` : "")}`
+                    : ""}
+                </span>
                 <ChevronDownIcon data-icon="inline-end" />
               </Button>
             }
@@ -247,8 +252,13 @@ export function ReadingArticleList() {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button type="button" variant="outline" className="min-w-28 justify-between">
-                场景{categories.length > 0 ? ` ${categories.length}` : ""}
+              <Button type="button" variant="outline" className="min-w-28 justify-between gap-2">
+                <span className="truncate">
+                  场景
+                  {categories.length > 0
+                    ? ` ${categories.slice(0, 2).join(" ") + (categories.length > 2 ? ` 等${categories.length}项` : "")}`
+                    : ""}
+                </span>
                 <ChevronDownIcon data-icon="inline-end" />
               </Button>
             }
@@ -529,22 +539,27 @@ function ArticleCard({
   article: ReadingArticle
   onOpen: () => void
   onDelete?: () => void
-  /** 批量管理模式：右上角出现圆形勾选（与删除按钮同位置，横向对齐）。 */
+  /** 批量管理模式：整卡可点选，右上角保留圆形勾选指示。 */
   batchMode?: boolean
   selected?: boolean
   onToggleSelect?: () => void
 }) {
   return (
     <article
+      onClick={batchMode ? onToggleSelect : undefined}
       className={cn(
         "group relative flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 transition-colors",
+        batchMode && "cursor-pointer",
         selected && "border-primary bg-primary/5",
       )}
     >
       <button
         type="button"
-        onClick={onOpen}
-        className="flex min-w-0 flex-col gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={batchMode ? undefined : onOpen}
+        className={cn(
+          "flex min-w-0 flex-col gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring",
+          batchMode && "pointer-events-none",
+        )}
       >
         <div className="flex items-center gap-1.5">
           <Badge variant="secondary">{article.cefrLevel}</Badge>
@@ -575,7 +590,10 @@ function ArticleCard({
           type="button"
           aria-label={selected ? `取消选择语篇 ${article.title}` : `选择语篇 ${article.title}`}
           aria-pressed={selected}
-          onClick={onToggleSelect}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleSelect()
+          }}
           className={cn(
             "absolute right-3 top-3 flex size-4.5 items-center justify-center rounded-full border transition-colors",
             selected

@@ -270,7 +270,7 @@ export function ReadingAnalysisPanel({
       >
         <TabsList
           variant="line"
-          className="sticky top-0 z-10 flex h-10 w-full shrink-0 rounded-none border-b border-[var(--reader-border)] bg-[var(--reader-surface)] p-0"
+          className="sticky top-0 z-20 flex h-10 w-full shrink-0 rounded-none border-b border-[var(--reader-border)] bg-[var(--reader-surface)] p-0"
           aria-label="解析分区"
         >
           {panelTabs.map(({ value, label }) => (
@@ -434,7 +434,7 @@ export function ReadingAnalysisPanel({
 
         <TabsContent value="sentences" className="flex flex-col gap-3 px-3.5 pb-3.5">
           {/* 控制栏吸顶：tab 栏（h-10）吸顶 top-0，控制栏 top-10 紧贴其下，无顶部 padding，滚动不透出。 */}
-          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 shadow-[0_1px_0_var(--reader-surface),0_4px_8px_-6px_rgba(0,0,0,0.25)]">
+          <section className="sticky top-10 z-20 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 shadow-[0_1px_0_var(--reader-surface),0_4px_8px_-6px_rgba(0,0,0,0.25)]">
             <div className="flex items-center gap-1.5">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
@@ -686,7 +686,7 @@ export function ReadingAnalysisPanel({
           ) : null}
 
           {sentence ? (
-            <div className="flex flex-col gap-2 pt-1">
+            <div className="relative z-0 flex flex-col gap-2 pt-1">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--reader-muted)]">
                 当前句
               </p>

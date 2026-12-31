@@ -16,6 +16,29 @@ import { requestWordLookup } from "@/lib/reading-client"
 import type { ReadingSentence } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
+// 例句里出现被查词时高亮，突出「词 ↔ 例句」的对应关系。
+// split 带捕获组时，匹配片段固定在奇数下标（0/2/4… 为普通文本）。
+function renderExampleText(text: string, word: string) {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const hasMatch = new RegExp(`\\b${escaped}\\b`, "i").test(text)
+  if (!hasMatch) {
+    return text
+  }
+  const parts = text.split(new RegExp(`(${escaped})`, "gi"))
+  return parts.map((part, index) =>
+    index % 2 === 1 ? (
+      <mark
+        key={index}
+        className="bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-accent)]"
+      >
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  )
+}
+
 // 同一词反复点击不重复请求 AI；失败只做短时缓存，允许后续重试。
 const wordLookupCache = new Map<string, { entry: DictionaryEntry | null; at: number }>()
 
@@ -224,7 +247,7 @@ export function ReadingWordCard({
         <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-2">
           <p className="text-[11px] font-medium text-[var(--reader-muted)]">例句</p>
           <p className="font-serif text-[15px] leading-6 text-[var(--reader-text)]">
-            {resolvedEntry.example}
+            {renderExampleText(resolvedEntry.example, phrase)}
           </p>
           <p className="text-[13px] leading-5 text-[var(--reader-muted)]">
             {resolvedEntry.exampleTranslation}
