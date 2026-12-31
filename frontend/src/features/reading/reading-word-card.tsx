@@ -1,7 +1,7 @@
 "use client"
 
 import { FileUpIcon, RefreshCwIcon, SparklesIcon, XIcon } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import {
   ReaderPronunciation,
@@ -145,20 +145,45 @@ export function ReadingWordCard({
   const resolvedEntry = entry ?? aiEntry
 
   // 定位避开锚点词：优先放右侧（left 对齐锚点右缘 + 间隙），空间不足翻左侧；
-  // 顶边对齐锚点并夹取到视口内，确保被点单词始终露出、不被卡片遮挡。
-  useLayoutEffect(() => {
+  // 再把整张卡片夹进视口内，保证卡片内容完整可见、不被视口边缘裁掉。
+  // 卡片定位前必须保持可见（visibility 而非 display），否则量不到真实宽高。
+  const place = useCallback(() => {
     const card = cardRef.current
     if (!card) {
       return
     }
     const width = card.offsetWidth
     const height = card.offsetHeight
+    const margin = 8
     const gap = 10
-    const fitsRight = anchor.right + gap + width <= window.innerWidth - 8
-    const left = fitsRight ? anchor.right + gap : Math.max(8, anchor.left - width - gap)
-    const top = Math.max(8, Math.min(anchor.top, window.innerHeight - height - 8))
-    setPos({ top, left })
+    const viewportWidth = window.innerWidth
+    const viewportHeight = window.innerHeight
+    // 右侧放不下就翻到左侧；两侧都放不下时夹取进视口。
+    let left = anchor.right + gap
+    if (left + width > viewportWidth - margin) {
+      left = anchor.left - width - gap
+    }
+    left = Math.min(Math.max(margin, left), Math.max(margin, viewportWidth - width - margin))
+    const top = Math.min(
+      Math.max(margin, anchor.top),
+      Math.max(margin, viewportHeight - height - margin),
+    )
+    setPos((current) =>
+      current && current.top === top && current.left === left ? current : { top, left },
+    )
   }, [anchor])
+
+  useLayoutEffect(() => {
+    place()
+    const card = cardRef.current
+    if (!card || typeof ResizeObserver === "undefined") {
+      return
+    }
+    // AI 释义回填后卡片会变高，重新夹取一次，避免底部被裁切。
+    const observer = new ResizeObserver(() => place())
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [place])
 
   // 滚动 / 缩放会让卡片脱离锚点：统一收起，避免悬空。
   useLayoutEffect(() => {
@@ -192,14 +217,14 @@ export function ReadingWordCard({
     <div
       ref={cardRef}
       data-reader-card=""
-      className={cn(
-        "reader-root reader-word-card fixed z-50 hidden flex-col gap-2.5 rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-4 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]",
-        pos && "flex",
-      )}
+      className="reader-root reader-word-card fixed z-50 flex flex-col gap-2.5 overflow-y-auto rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] p-4 text-left shadow-[0_16px_40px_-16px_rgba(0,0,0,0.55)]"
       style={{
         top: pos?.top,
         left: pos?.left,
         width: "min(400px, calc(100vw - 16px))",
+        // 定位完成前保持占位可见（不可见但可测量），量到真实宽高后再显示。
+        visibility: pos ? "visible" : "hidden",
+        maxHeight: "calc(100vh - 16px)",
       }}
     >
       <div className="flex items-start justify-between gap-3">

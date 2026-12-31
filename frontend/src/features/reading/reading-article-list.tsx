@@ -210,7 +210,11 @@ export function ReadingArticleList() {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button type="button" variant="outline" className="min-w-28 justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-w-28 justify-between gap-2"
+              >
                 <span className="truncate">
                   等级
                   {levels.length > 0
@@ -252,7 +256,11 @@ export function ReadingArticleList() {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button type="button" variant="outline" className="min-w-28 justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-w-28 justify-between gap-2"
+              >
                 <span className="truncate">
                   场景
                   {categories.length > 0
@@ -546,7 +554,6 @@ function ArticleCard({
 }) {
   return (
     <article
-      onClick={batchMode ? onToggleSelect : undefined}
       className={cn(
         "group relative flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 transition-colors",
         batchMode && "cursor-pointer",
@@ -555,10 +562,11 @@ function ArticleCard({
     >
       <button
         type="button"
-        onClick={batchMode ? undefined : onOpen}
+        onClick={batchMode ? onToggleSelect : onOpen}
         className={cn(
           "flex min-w-0 flex-col gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring",
-          batchMode && "pointer-events-none",
+          // 批量模式：伪元素铺满整张卡片，整卡即点击热区（键盘可达，无需额外 Tab 停靠点）。
+          batchMode && "after:absolute after:inset-0 after:content-['']",
         )}
       >
         <div className="flex items-center gap-1.5">

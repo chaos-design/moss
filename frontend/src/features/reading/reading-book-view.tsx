@@ -1,7 +1,7 @@
 "use client"
 
 import { BookOpenIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
-import { memo, useCallback, useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ReadingWordCard, type WordCardSpeech } from "@/features/reading/reading-word-card"
 import type { ReaderAnnotation } from "@/features/reading/use-reading-prefs"
 import { lookupReaderDictionary } from "@/lib/reader-dictionary"
@@ -25,6 +25,26 @@ type PeekState = {
   anchor: DOMRect
   sentence: ReadingSentence
   paragraphIndex: number
+  /** 被点中的那个词实例在正文里的唯一标识：只有它显示红框选中态。 */
+  key: string
+}
+
+/**
+ * 在正文里找出某个词的第一处出现，返回它的实例标识。
+ * 右侧词表按文本选中时用它定位红框，避免同词多处全部高亮。
+ */
+function findFirstWordKey(word: string): string {
+  const wanted = word.trim().toLowerCase()
+  if (!wanted) {
+    return ""
+  }
+  const nodes = document.querySelectorAll<HTMLElement>("[data-reader-word-key]")
+  for (const node of nodes) {
+    if ((node.dataset.readerWordText ?? "").toLowerCase() === wanted) {
+      return node.dataset.readerWordKey ?? ""
+    }
+  }
+  return ""
 }
 
 /**
@@ -85,6 +105,10 @@ export function ReadingBookView({
 
   // 点词浮层：只给词组（vocabulary 条目）用；点正文其他位置收起。细节在右侧解析区。
   const [peek, setPeek] = useState<PeekState | null>(null)
+  // 红框选中态只落在被点的那一个词实例上，不按文本匹配全文。
+  const [activeKey, setActiveKey] = useState("")
+  // 正文点击选中的词：右侧面板再选同一个词时，保留被点的那一处。
+  const bodySelectedRef = useRef("")
 
   // 切视图 / 换语篇位置时收起浮层，避免跨页残留。
   useEffect(() => {
@@ -112,24 +136,46 @@ export function ReadingBookView({
   }, [peek])
 
   const openPeek = useCallback(
-    (phrase: string, anchor: DOMRect, sentence: ReadingSentence, paragraphIndex: number) => {
-      setPeek({ phrase, anchor, sentence, paragraphIndex })
+    (
+      phrase: string,
+      anchor: DOMRect,
+      sentence: ReadingSentence,
+      paragraphIndex: number,
+      key: string,
+    ) => {
+      setPeek({ phrase, anchor, sentence, paragraphIndex, key })
+      setActiveKey(key)
+      bodySelectedRef.current = phrase
     },
     [],
   )
   const closePeek = useCallback(() => setPeek(null), [])
 
+  // 右侧词表按文本选中某个词时，正文只高亮它的第一处出现；
+  // 正文点击已产生的选中态不被覆盖（被点的那一处优先）。
+  useEffect(() => {
+    if (!selectedWord) {
+      return
+    }
+    if (
+      bodySelectedRef.current &&
+      normalizeReadingPhrase(bodySelectedRef.current) === normalizeReadingPhrase(selectedWord)
+    ) {
+      return
+    }
+    setActiveKey(findFirstWordKey(selectedWord))
+  }, [selectedWord])
+
   const wordProps = useMemo(
     () => ({
       onSelectWord,
       onPeek: openPeek,
-      selectedWord,
-      peekedPhrase: peek?.phrase ?? "",
+      activeWordKey: activeKey,
       textStyle,
       annotation,
       phraseHighlight,
     }),
-    [onSelectWord, openPeek, selectedWord, peek, textStyle, annotation, phraseHighlight],
+    [onSelectWord, openPeek, activeKey, textStyle, annotation, phraseHighlight],
   )
 
   // 页宽：作用在正文容器的最大宽度。
@@ -273,10 +319,10 @@ type WordProps = {
     anchor: DOMRect,
     sentence: ReadingSentence,
     paragraphIndex: number,
+    key: string,
   ) => void
-  selectedWord: string
-  /** 当前打开浮窗的锚点词（空串表示未打开），在正文中保持高亮。 */
-  peekedPhrase: string
+  /** 红框选中态命中的词实例标识；空串表示没有选中。 */
+  activeWordKey: string
   textStyle: React.CSSProperties
   annotation: ReaderAnnotation
   phraseHighlight: boolean
@@ -286,8 +332,7 @@ const BookPage = memo(function BookPage({
   paragraph,
   onSelectWord,
   onPeek,
-  selectedWord,
-  peekedPhrase,
+  activeWordKey,
   textStyle,
   annotation,
   phraseHighlight,
@@ -328,8 +373,7 @@ const BookPage = memo(function BookPage({
               paragraphIndex={paragraph.index}
               onSelectWord={onSelectWord}
               onPeek={onPeek}
-              selectedWord={selectedWord}
-              peekedPhrase={peekedPhrase}
+              activeWordKey={activeWordKey}
               textStyle={textStyle}
               annotation={annotation}
               phraseHighlight={phraseHighlight}
@@ -364,8 +408,7 @@ const SentenceWords = memo(function SentenceWords({
   paragraphIndex,
   onSelectWord,
   onPeek,
-  selectedWord,
-  peekedPhrase,
+  activeWordKey,
   annotation,
   phraseHighlight,
 }: WordProps & {
@@ -400,49 +443,25 @@ const SentenceWords = memo(function SentenceWords({
     return { segments: result, noteMap: notes }
   }, [sentence.english, sentence.vocabulary])
 
-  const selectedLower = selectedWord.toLowerCase()
-  // 点开浮窗的锚点词：与 selectedWord 独立，不写进度、不切词表，仅正文高亮。
-  const peekedLower = peekedPhrase.toLowerCase()
-
+  // 选中态按实例标识命中：只有被点的那一个词出现红框，同词的其它出现不高亮。
   return (
     <>
       {segments.flatMap((segment, segmentIndex) =>
         segment.phrase
           ? [
-              <button
+              <PhraseToken
                 key={`p-${segmentIndex}`}
-                type="button"
-                data-reader-word=""
-                className={cn(
-                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded border border-transparent px-0.5 py-px transition-colors hover:bg-[var(--reader-highlight-strong)]",
-                  phraseHighlight &&
-                    "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
-                )}
-                style={
-                  selectedLower === segment.text.toLowerCase() ||
-                  peekedLower === segment.text.toLowerCase()
-                    ? {
-                        ...wavyStyle,
-                        background: "var(--reader-selected)",
-                        boxShadow: "inset 0 0 0 1.5px var(--reader-red)",
-                      }
-                    : annotation === "underline"
-                      ? wavyStyle
-                      : undefined
-                }
-                onClick={(event) => {
-                  onSelectWord(segment.text, sentence, paragraphIndex)
-                  event.stopPropagation()
-                  onPeek(
-                    segment.text,
-                    event.currentTarget.getBoundingClientRect(),
-                    sentence,
-                    paragraphIndex,
-                  )
-                }}
-              >
-                {segment.text}
-              </button>,
+                segmentIndex={segmentIndex}
+                text={segment.text}
+                paragraphIndex={paragraphIndex}
+                sentenceIndex={sentence.index}
+                activeWordKey={activeWordKey}
+                annotation={annotation}
+                phraseHighlight={phraseHighlight}
+                onSelectWord={onSelectWord}
+                onPeek={onPeek}
+                sentence={sentence}
+              />,
             ]
           : segment.text
               .split(/(\s+)/)
@@ -464,8 +483,8 @@ const SentenceWords = memo(function SentenceWords({
                 const core = match?.[2] ?? word
                 const trail = match?.[3] ?? ""
                 const clean = core.replace(/[^A-Za-z']/g, "")
-                const isSelected =
-                  selectedLower === clean.toLowerCase() || peekedLower === clean.toLowerCase()
+                const wordKey = `w:${paragraphIndex}:${sentence.index}:${segmentIndex}:${wordIndex}`
+                const isSelected = activeWordKey === wordKey
                 const isVocab =
                   Boolean(lookupReaderDictionary(clean)) ||
                   noteMap.has(normalizeReadingPhrase(core))
@@ -489,6 +508,8 @@ const SentenceWords = memo(function SentenceWords({
                     <button
                       type="button"
                       data-reader-word=""
+                      data-reader-word-key={wordKey}
+                      data-reader-word-text={clean}
                       className={cn(
                         "group relative cursor-pointer rounded-sm border border-transparent px-0.5 py-px transition-colors hover:bg-[var(--reader-highlight)]",
                         vocabClass,
@@ -508,6 +529,7 @@ const SentenceWords = memo(function SentenceWords({
                           event.currentTarget.getBoundingClientRect(),
                           sentence,
                           paragraphIndex,
+                          wordKey,
                         )
                       }}
                     >
@@ -521,6 +543,77 @@ const SentenceWords = memo(function SentenceWords({
     </>
   )
 })
+
+/** 词组 token：可点选的词组，选中态同样按实例标识命中。 */
+function PhraseToken({
+  segmentIndex,
+  text,
+  paragraphIndex,
+  sentenceIndex,
+  activeWordKey,
+  annotation,
+  phraseHighlight,
+  onSelectWord,
+  onPeek,
+  sentence,
+}: {
+  segmentIndex: number
+  text: string
+  paragraphIndex: number
+  sentenceIndex: number
+  activeWordKey: string
+  annotation: ReaderAnnotation
+  phraseHighlight: boolean
+  onSelectWord: (word: string, sentence: ReadingSentence, paragraphIndex: number) => void
+  onPeek: (
+    phrase: string,
+    anchor: DOMRect,
+    sentence: ReadingSentence,
+    paragraphIndex: number,
+    key: string,
+  ) => void
+  sentence: ReadingSentence
+}) {
+  const phraseKey = `p:${paragraphIndex}:${sentenceIndex}:${segmentIndex}`
+  const isSelected = activeWordKey === phraseKey
+  return (
+    <button
+      type="button"
+      data-reader-word=""
+      data-reader-word-key={phraseKey}
+      data-reader-word-text={text}
+      className={cn(
+        "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded border border-transparent px-0.5 py-px transition-colors hover:bg-[var(--reader-highlight-strong)]",
+        phraseHighlight &&
+          "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
+      )}
+      style={
+        isSelected
+          ? {
+              ...wavyStyle,
+              background: "var(--reader-selected)",
+              boxShadow: "inset 0 0 0 1.5px var(--reader-red)",
+            }
+          : annotation === "underline"
+            ? wavyStyle
+            : undefined
+      }
+      onClick={(event) => {
+        onSelectWord(text, sentence, paragraphIndex)
+        event.stopPropagation()
+        onPeek(
+          text,
+          event.currentTarget.getBoundingClientRect(),
+          sentence,
+          paragraphIndex,
+          phraseKey,
+        )
+      }}
+    >
+      {text}
+    </button>
+  )
+}
 
 /** 在整篇语篇里查某个词组的词汇备注（浮窗释义兜底）。 */
 function vocabNoteFor(phrase: string, article: ReadingArticle): string | undefined {

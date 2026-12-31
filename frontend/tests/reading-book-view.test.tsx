@@ -104,4 +104,68 @@ describe("ReadingBookView", () => {
     expect(document.querySelector("[data-reader-card]")?.textContent).toContain("Alpha")
     expect(wordCard.stopSpeaking).not.toHaveBeenCalled()
   })
+
+  it("highlights only the clicked occurrence of a repeated word", () => {
+    const wordCard = {
+      onImport: vi.fn(),
+      speak: vi.fn(),
+      stopSpeaking: vi.fn(),
+      onAnalyze: vi.fn(),
+    }
+    render(
+      <ReadingBookView
+        article={article}
+        progress={progress("scroll")}
+        onSelectWord={vi.fn()}
+        selectedWord=""
+        fontSize={19}
+        wordCard={wordCard}
+      />,
+    )
+
+    // 三个段落都含 "Alpha"，点其中一个只应高亮该处。
+    const alphas = screen.getAllByRole("button", { name: "Alpha" })
+    expect(alphas).toHaveLength(3)
+
+    fireEvent.click(alphas[1])
+
+    const selected = document.querySelectorAll('[data-reader-word][style*="--reader-red"]')
+    expect(selected).toHaveLength(1)
+    expect(selected[0]?.textContent).toBe("Alpha")
+  })
+
+  it("highlights only the first occurrence when the word is selected elsewhere", () => {
+    const wordCard = {
+      onImport: vi.fn(),
+      speak: vi.fn(),
+      stopSpeaking: vi.fn(),
+      onAnalyze: vi.fn(),
+    }
+    const view = render(
+      <ReadingBookView
+        article={article}
+        progress={progress("scroll")}
+        onSelectWord={vi.fn()}
+        selectedWord=""
+        fontSize={19}
+        wordCard={wordCard}
+      />,
+    )
+
+    // 右侧词表按文本选中同一个词时，正文只高亮第一处出现。
+    view.rerender(
+      <ReadingBookView
+        article={article}
+        progress={progress("scroll")}
+        onSelectWord={vi.fn()}
+        selectedWord="Alpha"
+        fontSize={19}
+        wordCard={wordCard}
+      />,
+    )
+
+    const selected = document.querySelectorAll('[data-reader-word][style*="--reader-red"]')
+    expect(selected).toHaveLength(1)
+    expect(selected[0]?.textContent).toBe("Alpha")
+  })
 })
