@@ -3,12 +3,15 @@
 import {
   ArrowLeftIcon,
   BookmarkIcon,
+  BookOpenTextIcon,
+  CheckIcon,
   LanguagesIcon,
   MinusIcon,
   PlusIcon,
   Settings2Icon,
   XIcon,
 } from "lucide-react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
@@ -20,7 +23,7 @@ import type {
 import type { ReadingView } from "@/lib/reading-types"
 import { cn } from "@/lib/utils"
 
-/** 阅读器顶部工具栏：返回 / 加入书签 / 书名 / 右侧功能图标与两组设置弹层。 */
+/** 阅读器顶部工具栏：返回 / 切换语篇 / 加入书签 / 书名 / 右侧功能图标与两组设置弹层。 */
 export function ReaderToolbar({
   title,
   onBack,
@@ -28,6 +31,9 @@ export function ReaderToolbar({
   onViewChange,
   prefs,
   onPrefsChange,
+  articles = [],
+  currentArticleKey,
+  onSwitchArticle,
 }: {
   title: string
   onBack: () => void
@@ -35,6 +41,12 @@ export function ReaderToolbar({
   onViewChange: (view: ReadingView) => void
   prefs: ReadingPrefs
   onPrefsChange: (patch: Partial<ReadingPrefs>) => void
+  /** 可切换的全部语篇（含当前），供快速切换入口使用。 */
+  articles?: Array<{ articleKey: string; title: string; category: string }>
+  /** 当前语篇 key，用于高亮。 */
+  currentArticleKey?: string
+  /** 切换到指定语篇。 */
+  onSwitchArticle?: (articleKey: string) => void
 }) {
   return (
     <header
@@ -52,6 +64,13 @@ export function ReaderToolbar({
         >
           <ArrowLeftIcon className="size-4" aria-hidden="true" />
         </Button>
+        {articles.length > 0 && onSwitchArticle ? (
+          <ArticleSwitchPopover
+            articles={articles}
+            currentKey={currentArticleKey}
+            onSwitch={onSwitchArticle}
+          />
+        ) : null}
       </div>
 
       <h1 className="pointer-events-none absolute left-1/2 hidden max-w-[46%] -translate-x-1/2 truncate font-serif text-sm text-[var(--reader-text)] sm:block sm:max-w-none">
@@ -84,6 +103,101 @@ export function ReaderToolbar({
         />
       </div>
     </header>
+  )
+}
+
+/** 快速切换语篇：工具栏入口，搜索 + 列表，点击直接跳转。 */
+function ArticleSwitchPopover({
+  articles,
+  currentKey,
+  onSwitch,
+}: {
+  articles: Array<{ articleKey: string; title: string; category: string }>
+  currentKey?: string
+  onSwitch: (articleKey: string) => void
+}) {
+  const [query, setQuery] = useState("")
+  const filtered = query
+    ? articles.filter(
+        (item) =>
+          item.title.toLowerCase().includes(query.toLowerCase()) ||
+          item.category.includes(query),
+      )
+    : articles
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="切换语篇"
+            title="切换语篇"
+            className="size-7 rounded-md"
+          />
+        }
+      >
+        <BookOpenTextIcon className="size-4" aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        className="reader-root w-[248px] gap-2 rounded-lg p-2 text-[var(--reader-text)]"
+        style={{ background: "var(--reader-surface)", borderColor: "var(--reader-border)" }}
+      >
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="搜索语篇标题或分类…"
+          className="h-8 w-full rounded-md border px-2.5 text-xs outline-none"
+          style={{
+            borderColor: "var(--reader-border)",
+            background: "var(--reader-surface-2)",
+            color: "var(--reader-text)",
+          }}
+        />
+        <div className="reader-scrollbar flex max-h-[300px] flex-col gap-0.5 overflow-y-auto">
+          {filtered.length === 0 ? (
+            <p className="px-2 py-3 text-center text-xs text-[var(--reader-muted)]">
+              没有匹配的语篇
+            </p>
+          ) : (
+            filtered.map((item) => {
+              const active = item.articleKey === currentKey
+              return (
+                <button
+                  key={item.articleKey}
+                  type="button"
+                  onClick={() => onSwitch(item.articleKey)}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors",
+                    active
+                      ? "bg-[var(--reader-accent-soft)]"
+                      : "hover:bg-[var(--reader-surface-2)]",
+                  )}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium">
+                      {active ? (
+                        <CheckIcon className="mr-1 inline size-3 text-[var(--reader-accent)]" />
+                      ) : null}
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] text-[var(--reader-muted)]">
+                      {item.category}
+                    </span>
+                  </span>
+                </button>
+              )
+            })
+          )}
+        </div>
+        <p className="px-1 text-[10px] text-[var(--reader-muted)]">
+          共 {articles.length} 篇 · 点击直接跳转
+        </p>
+      </PopoverContent>
+    </Popover>
   )
 }
 

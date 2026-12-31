@@ -121,7 +121,8 @@ export function ReadingWordCard({
   }
   const resolvedEntry = entry ?? aiEntry
 
-  // 按锚点位置自适应：上方放不下就翻到下方；左右夹取到视口内。
+  // 定位避开锚点词：优先放右侧（left 对齐锚点右缘 + 间隙），空间不足翻左侧；
+  // 顶边对齐锚点并夹取到视口内，确保被点单词始终露出、不被卡片遮挡。
   useLayoutEffect(() => {
     const card = cardRef.current
     if (!card) {
@@ -129,13 +130,10 @@ export function ReadingWordCard({
     }
     const width = card.offsetWidth
     const height = card.offsetHeight
-    const preferAbove = anchor.top > height + 24
-    let top = preferAbove ? anchor.top - height - 8 : anchor.bottom + 8
-    top = Math.max(8, Math.min(top, window.innerHeight - height - 8))
-    const left = Math.max(
-      8,
-      Math.min(anchor.left + anchor.width / 2 - width / 2, window.innerWidth - width - 8),
-    )
+    const gap = 10
+    const fitsRight = anchor.right + gap + width <= window.innerWidth - 8
+    const left = fitsRight ? anchor.right + gap : Math.max(8, anchor.left - width - gap)
+    const top = Math.max(8, Math.min(anchor.top, window.innerHeight - height - 8))
     setPos({ top, left })
   }, [anchor])
 
@@ -223,11 +221,14 @@ export function ReadingWordCard({
       ) : null}
 
       {resolvedEntry?.example ? (
-        <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-2 text-[13px] leading-6">
-          <span className="font-serif italic text-[var(--reader-text)]">
+        <div className="flex flex-col gap-1 border-t border-[var(--reader-border)] pt-2">
+          <p className="text-[11px] font-medium text-[var(--reader-muted)]">例句</p>
+          <p className="font-serif text-[15px] leading-6 text-[var(--reader-text)]">
             {resolvedEntry.example}
-          </span>
-          <span className="text-[var(--reader-muted)]">{resolvedEntry.exampleTranslation}</span>
+          </p>
+          <p className="text-[13px] leading-5 text-[var(--reader-muted)]">
+            {resolvedEntry.exampleTranslation}
+          </p>
         </div>
       ) : null}
 

@@ -195,7 +195,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
   const sentence = selectedSentence ?? article.paragraphs[0]?.sentences[0] ?? null
 
   return (
-    <div className="reader-root flex h-full min-h-[560px] flex-col overflow-hidden">
+    <div className="reader-root flex h-[calc(100svh-4rem)] min-h-[560px] flex-col overflow-hidden">
       <ReaderToolbar
         title={article.title}
         onBack={() => router.push("/workspace/reading")}
@@ -205,6 +205,13 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
         }}
         prefs={prefs}
         onPrefsChange={updatePrefs}
+        articles={articles.map((item) => ({
+          articleKey: item.articleKey,
+          title: item.title,
+          category: item.category,
+        }))}
+        currentArticleKey={article.articleKey}
+        onSwitchArticle={(nextKey) => router.push(`/workspace/reading/${nextKey}`)}
       />
 
       {cardImport ? (

@@ -112,6 +112,9 @@ export function ReadingAnalysisPanel({
     text: string
     sentenceIndex: number
   } | null>(null)
+  // 本会话内通过快速导入成功写入的词组（归一化）：导入后句子区按钮即刻切已收藏态，
+  // 不必等云端词库同步回来。
+  const [importedPhrases, setImportedPhrases] = useState<Set<string>>(() => new Set())
   const articleRef = useRef(article)
   articleRef.current = article
 
@@ -207,6 +210,14 @@ export function ReadingAnalysisPanel({
     setImportAutoGenerate(true)
     setImportOpen(true)
     setPendingSelection(null)
+  }
+
+  /** 词组是否已收藏：词表备注命中，或本会话内刚通过快速导入写入。 */
+  function isSaved(text: string) {
+    const key = normalizeReadingPhrase(text)
+    return (
+      wordNotes.notes.some((note) => note.normalizedPhrase === key) || importedPhrases.has(key)
+    )
   }
 
   function handleSentenceSelection(
@@ -422,9 +433,8 @@ export function ReadingAnalysisPanel({
         </TabsContent>
 
         <TabsContent value="sentences" className="flex flex-col gap-3 px-3.5 pb-3.5">
-          {/* 控制栏吸顶：与 tab 栏无缝贴合（无顶部 padding 空隙），滚动不透出、不抖动。 */}
-          {/* 控制栏吸顶：aside 自身滚动、tab 栏（h-10）吸顶，控制栏 top-10 紧贴其下，无缝不透出。 */}
-          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 pt-2 shadow-[0_1px_0_var(--reader-surface),0_4px_8px_-6px_rgba(0,0,0,0.25)]">
+          {/* 控制栏吸顶：tab 栏（h-10）吸顶 top-0，控制栏 top-10 紧贴其下，无顶部 padding，滚动不透出。 */}
+          <section className="sticky top-10 z-10 -mx-3.5 flex flex-col gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-2.5 shadow-[0_1px_0_var(--reader-surface),0_4px_8px_-6px_rgba(0,0,0,0.25)]">
             <div className="flex items-center gap-1.5">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
@@ -491,9 +501,7 @@ export function ReadingAnalysisPanel({
                   </div>
                   <ul className="flex flex-col gap-2">
                     {analysis.recommendations.map((item, index) => {
-                      const saved = wordNotes.notes.some(
-                        (note) => note.normalizedPhrase === normalizeReadingPhrase(item.text),
-                      )
+                      const saved = isSaved(item.text)
                       return (
                         <li key={index} className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1.5">
@@ -630,10 +638,7 @@ export function ReadingAnalysisPanel({
                         </p>
                         <ul className="flex flex-col gap-1">
                           {item.keyExpressions.map((entry, keyIndex) => {
-                            const saved = wordNotes.notes.some(
-                              (note) =>
-                                note.normalizedPhrase === normalizeReadingPhrase(entry.text),
-                            )
+                            const saved = isSaved(entry.text)
                             return (
                               <li
                                 key={keyIndex}
@@ -797,6 +802,14 @@ export function ReadingAnalysisPanel({
           selection={selection}
           open={importOpen}
           autoGenerate={importAutoGenerate}
+          onStored={() => {
+            const key = normalizeReadingPhrase(selection.phrase)
+            setImportedPhrases((current) => {
+              const next = new Set(current)
+              next.add(key)
+              return next
+            })
+          }}
           onOpenChange={(nextOpen) => {
             setImportOpen(nextOpen)
             if (!nextOpen) {

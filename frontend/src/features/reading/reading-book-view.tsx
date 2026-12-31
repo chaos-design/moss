@@ -9,7 +9,6 @@ import {
   getPageCount,
   getPageIndex,
   getPageParagraphIndexes,
-  getPageSize,
   normalizeReadingPhrase,
 } from "@/lib/reading-page"
 import type {
@@ -125,11 +124,12 @@ export function ReadingBookView({
       onSelectWord,
       onPeek: openPeek,
       selectedWord,
+      peekedPhrase: peek?.phrase ?? "",
       textStyle,
       annotation,
       phraseHighlight,
     }),
-    [onSelectWord, openPeek, selectedWord, textStyle, annotation, phraseHighlight],
+    [onSelectWord, openPeek, selectedWord, peek, textStyle, annotation, phraseHighlight],
   )
 
   // 页宽：作用在正文容器的最大宽度。
@@ -187,8 +187,6 @@ export function ReadingBookView({
   )
   const pageCount = getPageCount(progress.view, article.paragraphs.length)
   const isPaired = progress.view === "paired"
-  // 翻页步进：单页 1 段、双栏 2 段；到边界时禁用对应按钮。
-  const pageSize = getPageSize(progress.view, article.paragraphs.length)
   const canPrev = progress.paragraphIndex > 0
   const canNext = progress.paragraphIndex + 1 < article.paragraphs.length
 
@@ -277,6 +275,8 @@ type WordProps = {
     paragraphIndex: number,
   ) => void
   selectedWord: string
+  /** 当前打开浮窗的锚点词（空串表示未打开），在正文中保持高亮。 */
+  peekedPhrase: string
   textStyle: React.CSSProperties
   annotation: ReaderAnnotation
   phraseHighlight: boolean
@@ -287,6 +287,7 @@ const BookPage = memo(function BookPage({
   onSelectWord,
   onPeek,
   selectedWord,
+  peekedPhrase,
   textStyle,
   annotation,
   phraseHighlight,
@@ -328,6 +329,7 @@ const BookPage = memo(function BookPage({
               onSelectWord={onSelectWord}
               onPeek={onPeek}
               selectedWord={selectedWord}
+              peekedPhrase={peekedPhrase}
               textStyle={textStyle}
               annotation={annotation}
               phraseHighlight={phraseHighlight}
@@ -363,6 +365,7 @@ const SentenceWords = memo(function SentenceWords({
   onSelectWord,
   onPeek,
   selectedWord,
+  peekedPhrase,
   annotation,
   phraseHighlight,
 }: WordProps & {
@@ -398,6 +401,8 @@ const SentenceWords = memo(function SentenceWords({
   }, [sentence.english, sentence.vocabulary])
 
   const selectedLower = selectedWord.toLowerCase()
+  // 点开浮窗的锚点词：与 selectedWord 独立，不写进度、不切词表，仅正文高亮。
+  const peekedLower = peekedPhrase.toLowerCase()
 
   return (
     <>
@@ -414,7 +419,8 @@ const SentenceWords = memo(function SentenceWords({
                     "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
                 )}
                 style={
-                  selectedLower === segment.text.toLowerCase()
+                  selectedLower === segment.text.toLowerCase() ||
+                  peekedLower === segment.text.toLowerCase()
                     ? {
                         ...wavyStyle,
                         background: "var(--reader-selected)",
@@ -458,7 +464,8 @@ const SentenceWords = memo(function SentenceWords({
                 const core = match?.[2] ?? word
                 const trail = match?.[3] ?? ""
                 const clean = core.replace(/[^A-Za-z']/g, "")
-                const isSelected = selectedLower === clean.toLowerCase()
+                const isSelected =
+                  selectedLower === clean.toLowerCase() || peekedLower === clean.toLowerCase()
                 const isVocab =
                   Boolean(lookupReaderDictionary(clean)) ||
                   noteMap.has(normalizeReadingPhrase(core))
