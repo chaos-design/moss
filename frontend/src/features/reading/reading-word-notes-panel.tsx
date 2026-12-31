@@ -1,25 +1,34 @@
 "use client"
 
-import { Edit2Icon, LoaderCircleIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react"
+import {
+  Edit2Icon,
+  LoaderCircleIcon,
+  PlusIcon,
+  SparklesIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
 import { requestGeneratedExpressions } from "@/features/expressions/expression-generation-client"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { normalizeReadingPhrase } from "@/lib/reading-page"
 import type { ReadingProgress, ReadingWordNote } from "@/lib/reading-types"
 import { MAX_RELATED_PHRASES } from "@/lib/reading-word-notes"
+import { cn } from "@/lib/utils"
 
 type WordNotes = ReturnType<typeof useReadingWordNotes>
 
@@ -163,7 +172,7 @@ export function ReadingWordNotesPanel({
     resetForm()
   }
 
-  // 浮窗内容：点击按钮后展开，点浮窗外（Dialog backdrop）自动收起。
+  // 浮窗内容：点击按钮后展开，点浮窗外或按 Esc 自动收起。
   function notesBody() {
     return (
       <>
@@ -314,53 +323,73 @@ export function ReadingWordNotesPanel({
 
   const count = currentNote?.relatedPhrases.length ?? 0
 
+  // 触发入口：正文阅读区底部居中的圆形 icon 按钮；点击展开贴近按钮的浮窗（非弹窗），
+  // 点浮窗外 / 按 Esc 自动收起，浮窗右上角 X 也可关闭。
   return (
-    <div className="flex flex-col items-center gap-2">
-      {/* 触发按钮：居中，常驻显示，点击展开浮窗。 */}
-      <Button
-        type="button"
-        variant={open ? "default" : "outline"}
-        size="sm"
-        className="w-full justify-center gap-1.5"
-        onClick={() => setOpen(true)}
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label="相关词组"
+            title="相关词组"
+            className={cn(
+              "relative flex size-11 items-center justify-center rounded-full border shadow-lg transition-all",
+              open
+                ? "border-primary bg-primary text-primary-foreground shadow-primary/30"
+                : "border-primary/30 bg-background/90 text-foreground backdrop-blur-sm hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-primary/25",
+            )}
+          />
+        }
       >
-        <SparklesIcon data-icon="inline-start" />
-        相关词组
+        <SparklesIcon className="size-4.5" aria-hidden="true" />
         {count > 0 ? (
-          <span className="ml-auto rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-primary">
+          <span
+            className={cn(
+              "absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full text-[10px] font-semibold",
+              open
+                ? "bg-primary-foreground text-primary"
+                : "bg-primary text-primary-foreground",
+            )}
+          >
             {count}
           </span>
         ) : null}
-      </Button>
+      </PopoverTrigger>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-full max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-sm">相关词组</DialogTitle>
-            <DialogDescription className="text-xs">
-              围绕「{selectedWord || "当前词"}」补充可迁移的表达，不进入复习队列。
-            </DialogDescription>
+      <PopoverContent
+        side="top"
+        align="center"
+        sideOffset={10}
+        className="reader-root w-[min(360px,calc(100vw-2rem))] gap-3 rounded-lg p-3 text-[var(--reader-text)]"
+        style={{ background: "var(--reader-surface)", borderColor: "var(--reader-border)" }}
+      >
+        <PopoverHeader>
+          <div className="flex items-center gap-2">
+            <PopoverTitle className="text-sm font-semibold">相关词组</PopoverTitle>
             <Badge
               variant={wordNotes.syncState === "degraded" ? "outline" : "secondary"}
-              className="w-fit"
+              className="shrink-0 text-[10px]"
             >
               {syncLabels[wordNotes.syncState]}
             </Badge>
-          </DialogHeader>
+            <button
+              type="button"
+              aria-label="关闭相关词组浮窗"
+              title="关闭"
+              onClick={() => setOpen(false)}
+              className="ml-auto shrink-0 rounded-md p-1 text-[var(--reader-muted)] transition-colors hover:bg-muted hover:text-[var(--reader-text)]"
+            >
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <PopoverDescription className="text-xs text-[var(--reader-muted)]">
+            围绕「{selectedWord || "当前词"}」补充可迁移的表达，不进入复习队列。
+          </PopoverDescription>
+        </PopoverHeader>
 
-          <div className="flex flex-col gap-3">{notesBody()}</div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full"
-            onClick={() => setOpen(false)}
-          >
-            收起
-          </Button>
-        </DialogContent>
-      </Dialog>
-    </div>
+        <div className="flex flex-col gap-3">{notesBody()}</div>
+      </PopoverContent>
+    </Popover>
   )
 }

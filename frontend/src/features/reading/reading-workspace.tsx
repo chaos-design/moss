@@ -9,6 +9,7 @@ import { ReadingAnalysisPanel } from "@/features/reading/reading-analysis-panel"
 import { ReadingBookView } from "@/features/reading/reading-book-view"
 import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-import"
 import type { WordCardSpeech } from "@/features/reading/reading-word-card"
+import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import { useReadingArticles } from "@/features/reading/use-reading-articles"
 import { useReadingPrefs } from "@/features/reading/use-reading-prefs"
 import { useReadingState } from "@/features/reading/use-reading-state"
@@ -263,6 +264,17 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
               wordCard.onImport(phrase, sentence, paragraphIndex)
             }}
           />
+          {/* 相关词组：正文区底部居中悬浮 icon，点击展开浮窗（非弹窗），点浮窗外收起。 */}
+          <div className="pointer-events-none sticky bottom-2 left-0 right-0 z-10 flex justify-center">
+            <div className="pointer-events-auto">
+              <ReadingWordNotesPanel
+                progress={progress}
+                selectedWord={selectedWord}
+                selectedParagraphIndex={selectedParagraphIndex}
+                wordNotes={wordNotes}
+              />
+            </div>
+          </div>
         </main>
 
         <ReadingAnalysisPanel

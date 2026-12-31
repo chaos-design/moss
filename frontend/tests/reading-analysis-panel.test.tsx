@@ -169,7 +169,8 @@ afterEach(cleanup)
 describe("ReadingAnalysisPanel", () => {
   it("switches between word, sentence and stats tabs", () => {
     render(<Harness />)
-    expect(screen.getByText("相关词组")).toBeDefined()
+    // 相关词组入口已移到正文区中央（由 workspace 挂载），面板内不再渲染。
+    expect(screen.queryByText("相关词组")).toBeNull()
 
     fireEvent.click(screen.getByRole("tab", { name: "句子" }))
     expect(screen.getByText("社交开场")).toBeDefined()
@@ -179,20 +180,15 @@ describe("ReadingAnalysisPanel", () => {
     expect(screen.getByText("不重复词汇")).toBeDefined()
   })
 
-  it("adds a related phrase through the word tab", () => {
+  it("toggles a page word row in the word tab", () => {
     render(<Harness />)
-    // 相关词组已改为浮窗：先点触发按钮展开，再操作表单。
-    fireEvent.click(screen.getByRole("button", { name: /相关词组/ }))
-    fireEvent.change(screen.getByLabelText("词组"), {
-      target: { value: "small talk" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: /补充词组/ }))
+    // 相关词组表单已迁到正文区的浮窗组件；此处验证面板词表行仍可展开/收起。
+    // 正文选中词会自动展开对应行。
+    const phraseRow = screen.getByRole("button", { name: /break the ice/ })
+    expect(phraseRow.getAttribute("aria-expanded")).toBe("true")
 
-    expect(mocks.ensureNote).toHaveBeenCalled()
-    expect(mocks.addPhrase).toHaveBeenCalledWith(
-      expect.objectContaining({ clientId: "note-1" }),
-      expect.objectContaining({ phrase: "small talk" }),
-    )
-    expect(mocks.toastSuccess).toHaveBeenCalled()
+    fireEvent.click(phraseRow)
+
+    expect(phraseRow.getAttribute("aria-expanded")).toBe("false")
   })
 })

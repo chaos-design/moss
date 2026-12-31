@@ -414,7 +414,7 @@ const SentenceWords = memo(function SentenceWords({
                 type="button"
                 data-reader-word=""
                 className={cn(
-                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded border border-transparent px-1 py-0.5 transition-colors hover:bg-[var(--reader-highlight-strong)]",
+                  "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded border border-transparent px-0.5 py-px transition-colors hover:bg-[var(--reader-highlight-strong)]",
                   phraseHighlight &&
                     "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
                 )}

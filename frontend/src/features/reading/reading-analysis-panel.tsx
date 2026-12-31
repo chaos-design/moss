@@ -31,7 +31,6 @@ import {
   type SpeakingState,
 } from "@/features/reading/reader-pronunciation"
 import { ReadingQuickImportDialog } from "@/features/reading/reading-quick-import"
-import { ReadingWordNotesPanel } from "@/features/reading/reading-word-notes-panel"
 import type { useReadingWordNotes } from "@/features/reading/use-reading-word-notes"
 import { expressionSceneCategoryLabels } from "@/lib/expression-library"
 import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
@@ -273,11 +272,11 @@ export function ReadingAnalysisPanel({
   return (
     <aside className="reader-scrollbar flex max-h-[45svh] min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-[var(--reader-border)] bg-[var(--reader-surface)] lg:max-h-none lg:w-[288px]">
       {/* 统一吸顶头：tab 栏 + 整段 AI 分析控制栏一体，滚动时整体固定，下方内容无法盖住 tab。 */}
-      <div className="sticky top-0 z-20 flex flex-col border-b border-[var(--reader-border)] bg-[var(--reader-surface)]">
+      <div className="sticky top-0 z-20 flex flex-col bg-[var(--reader-surface)]">
         <div
           role="tablist"
           aria-label="解析分区"
-          className="flex h-10 shrink-0 items-center justify-center gap-1 px-3"
+          className="flex h-10 shrink-0 items-center justify-center gap-1 border-b border-[var(--reader-border)] px-3"
         >
           {panelTabs.map(({ value, label }) => (
             <button
@@ -297,50 +296,54 @@ export function ReadingAnalysisPanel({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1.5 px-3 py-2">
-          <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
-            整段 AI 分析
-          </p>
-          <Select
-            value={String(analysisParagraph)}
-            onValueChange={(value) => setAnalysisParagraph(Number(value ?? 0))}
-            items={article.paragraphs.map((_, index) => ({
-              value: String(index),
-              label: `第 ${index + 1} 段`,
-            }))}
-          >
-            <SelectTrigger className="h-7 w-[76px] text-[11px]" aria-label="选择分析段落">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {article.paragraphs.map((paragraph) => (
-                  <SelectItem key={paragraph.index} value={String(paragraph.index)}>
-                    第 {paragraph.index + 1} 段
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <button
-            type="button"
-            className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-            style={{ background: "var(--reader-accent)" }}
-            disabled={analysisBusy}
-            onClick={() => void runParagraphAnalysis(analysisParagraph)}
-          >
-            {analysisBusy ? (
-              <LoaderCircleIcon className="size-3 animate-spin" aria-hidden="true" />
-            ) : (
-              <SparklesIcon className="size-3" aria-hidden="true" />
-            )}
-            {analysisBusy ? "分析中…" : analysis ? "重新分析" : "AI 分析"}
-          </button>
-        </div>
-        {analysisError ? (
-          <p className="mx-3 mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-5 text-amber-600">
-            {analysisError}
-          </p>
+        {activeTab === "sentences" ? (
+          <>
+            <div className="flex items-center gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3 py-2">
+              <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
+                整段 AI 分析
+              </p>
+              <Select
+                value={String(analysisParagraph)}
+                onValueChange={(value) => setAnalysisParagraph(Number(value ?? 0))}
+                items={article.paragraphs.map((_, index) => ({
+                  value: String(index),
+                  label: `第 ${index + 1} 段`,
+                }))}
+              >
+                <SelectTrigger className="h-7 w-[76px] text-[11px]" aria-label="选择分析段落">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {article.paragraphs.map((paragraph) => (
+                      <SelectItem key={paragraph.index} value={String(paragraph.index)}>
+                        第 {paragraph.index + 1} 段
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <button
+                type="button"
+                className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                style={{ background: "var(--reader-accent)" }}
+                disabled={analysisBusy}
+                onClick={() => void runParagraphAnalysis(analysisParagraph)}
+              >
+                {analysisBusy ? (
+                  <LoaderCircleIcon className="size-3 animate-spin" aria-hidden="true" />
+                ) : (
+                  <SparklesIcon className="size-3" aria-hidden="true" />
+                )}
+                {analysisBusy ? "分析中…" : analysis ? "重新分析" : "AI 分析"}
+              </button>
+            </div>
+            {analysisError ? (
+              <p className="mx-3 mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-5 text-amber-600">
+                {analysisError}
+              </p>
+            ) : null}
+          </>
         ) : null}
       </div>
 
@@ -488,18 +491,11 @@ export function ReadingAnalysisPanel({
                 )
               })}
           </div>
-
-          <ReadingWordNotesPanel
-            progress={progress}
-            selectedWord={selectedWord}
-            selectedParagraphIndex={selectedParagraphIndex}
-            wordNotes={wordNotes}
-          />
         </TabsContent>
 
-        <TabsContent value="sentences" className="flex flex-col gap-3 px-3.5 pb-3.5">
+        <TabsContent value="sentences" className="flex flex-col gap-2 px-3.5 pb-3.5">
           {analysis ? (
-            <div className="flex flex-col gap-3 text-xs leading-5">
+            <div className="flex flex-col gap-2 text-xs leading-5">
               {analysis.recommendations.length > 0 ? (
                 <section
                   className="flex flex-col gap-2 rounded-md border border-[var(--reader-border)] border-l-2 border-l-[var(--reader-accent)] bg-[var(--reader-surface-2)] p-2.5"
