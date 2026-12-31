@@ -38,6 +38,7 @@ import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
 import { createExpressionMemoryItemId } from "@/lib/memory"
 import { type EnglishAccent, lookupReaderDictionary } from "@/lib/reader-dictionary"
 import type { ReadingAnalysisResult } from "@/lib/reading-analysis"
+import { getCachedAnalysis, putCachedAnalysis } from "@/lib/reading-analysis-cache"
 import { requestReadingAnalysis } from "@/lib/reading-analysis-client"
 import { getReadingStats, normalizeReadingPhrase } from "@/lib/reading-page"
 import { buildReadingSelection, matchPhraseToLibrary } from "@/lib/reading-selection"
@@ -125,6 +126,13 @@ export function ReadingAnalysisPanel({
     }
     setAnalysisBusy(true)
     setAnalysisError("")
+    // 缓存命中：优先用本地 IndexedDB 结果，离线/重读秒开；重新分析成功后覆盖。
+    const cached = await getCachedAnalysis(articleRef.current.articleKey, index)
+    if (cached) {
+      setAnalysis(cached as ReadingAnalysisResult)
+      setAnalysisBusy(false)
+      return
+    }
     try {
       const result = await requestReadingAnalysis({
         english: paragraph.english,
@@ -137,6 +145,7 @@ export function ReadingAnalysisPanel({
         })),
       })
       setAnalysis(result)
+      await putCachedAnalysis(articleRef.current.articleKey, index, result)
     } catch (err) {
       setAnalysisError(err instanceof Error ? err.message : "段落分析失败，请稍后重试。")
     } finally {
@@ -265,7 +274,11 @@ export function ReadingAnalysisPanel({
     <aside className="reader-scrollbar flex max-h-[45svh] min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-[var(--reader-border)] bg-[var(--reader-surface)] lg:max-h-none lg:w-[288px]">
       {/* 统一吸顶头：tab 栏 + 整段 AI 分析控制栏一体，滚动时整体固定，下方内容无法盖住 tab。 */}
       <div className="sticky top-0 z-20 flex flex-col border-b border-[var(--reader-border)] bg-[var(--reader-surface)]">
-        <div role="tablist" aria-label="解析分区" className="flex h-10 shrink-0 items-center justify-center gap-1 px-3">
+        <div
+          role="tablist"
+          aria-label="解析分区"
+          className="flex h-10 shrink-0 items-center justify-center gap-1 px-3"
+        >
           {panelTabs.map(({ value, label }) => (
             <button
               key={value}
@@ -284,8 +297,10 @@ export function ReadingAnalysisPanel({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1.5 px-3 pb-2">
-          <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">整段 AI 分析</p>
+        <div className="flex items-center gap-1.5 px-3 py-2">
+          <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
+            整段 AI 分析
+          </p>
           <Select
             value={String(analysisParagraph)}
             onValueChange={(value) => setAnalysisParagraph(Number(value ?? 0))}

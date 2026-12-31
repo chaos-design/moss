@@ -181,6 +181,8 @@ describe("ReadingAnalysisPanel", () => {
 
   it("adds a related phrase through the word tab", () => {
     render(<Harness />)
+    // 相关词组已改为浮窗：先点触发按钮展开，再操作表单。
+    fireEvent.click(screen.getByRole("button", { name: /相关词组/ }))
     fireEvent.change(screen.getByLabelText("词组"), {
       target: { value: "small talk" },
     })

@@ -199,7 +199,7 @@ export function ReadingQuickImportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-3">
           {/* 来源置顶：无论是否已生成，语篇与原句始终在最上面，导入后一眼可追溯。 */}
           <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/40 px-3 py-2.5">
             <p className="text-[11px] text-muted-foreground">来源</p>
