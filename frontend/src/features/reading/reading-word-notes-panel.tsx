@@ -334,19 +334,25 @@ export function ReadingWordNotesPanel({
             aria-label="相关词组"
             title="相关词组"
             className={cn(
-              "relative flex size-11 items-center justify-center rounded-full border shadow-lg transition-all",
+              "group relative flex size-12 items-center justify-center rounded-full border shadow-lg transition-all duration-300 ease-out hover:scale-105 active:scale-95",
               open
-                ? "border-primary bg-primary text-primary-foreground shadow-primary/30"
-                : "border-primary/30 bg-background/90 text-foreground backdrop-blur-sm hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-primary/25",
+                ? "border-[var(--reader-accent)] bg-primary text-primary-foreground shadow-primary/40"
+                : "border-primary/40 bg-background/85 text-foreground ring-1 ring-inset ring-primary/10 backdrop-blur-md hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-primary/30",
             )}
           />
         }
       >
-        <SparklesIcon className="size-4.5" aria-hidden="true" />
+        <SparklesIcon
+          className={cn(
+            "size-5 transition-transform duration-300 ease-out",
+            open ? "scale-110 rotate-180" : "group-hover:rotate-90",
+          )}
+          aria-hidden="true"
+        />
         {count > 0 ? (
           <span
             className={cn(
-              "absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full text-[10px] font-semibold",
+              "absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full text-[10px] font-semibold shadow-sm",
               open
                 ? "bg-primary-foreground text-primary"
                 : "bg-primary text-primary-foreground",

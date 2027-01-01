@@ -118,19 +118,21 @@ export function ReadingAnalysisPanel({
   const articleRef = useRef(article)
   articleRef.current = article
 
-  async function runParagraphAnalysis(index: number) {
+  async function runParagraphAnalysis(index: number, force = false) {
     const paragraph = articleRef.current.paragraphs[index]
     if (!paragraph || analysisBusy) {
       return
     }
     setAnalysisBusy(true)
     setAnalysisError("")
-    // 缓存命中：优先用本地 IndexedDB 结果，离线/重读秒开；重新分析成功后覆盖。
-    const cached = await getCachedAnalysis(articleRef.current.articleKey, index)
-    if (cached) {
-      setAnalysis(cached as ReadingAnalysisResult)
-      setAnalysisBusy(false)
-      return
+    // 非强制：缓存命中直接展示，不请求 AI；「重新分析」（force）跳过缓存强制重算。
+    if (!force) {
+      const cached = await getCachedAnalysis(articleRef.current.articleKey, index)
+      if (cached) {
+        setAnalysis(cached as ReadingAnalysisResult)
+        setAnalysisBusy(false)
+        return
+      }
     }
     try {
       const result = await requestReadingAnalysis({
@@ -178,6 +180,15 @@ export function ReadingAnalysisPanel({
     // 仅响应显式触发，避免 article 引用变化导致重复请求。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysisTrigger])
+
+  // 默认展示缓存：换语篇 / 切段落时直接读 IndexedDB 展示（命中秒开），
+  // 不点「重新分析」就不会重新请求 AI，旧缓存一直保留。
+  useEffect(() => {
+    void runParagraphAnalysis(analysisParagraph)
+    // 仅跟随段落选择变化；runParagraphAnalysis 内部已按 articleKey 取缓存，
+    // 换语篇会被换语篇 effect 重置 analysisParagraph 后再命中此处。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysisParagraph, article.articleKey])
 
   const selection = sentence
     ? buildReadingSelection({
@@ -298,7 +309,7 @@ export function ReadingAnalysisPanel({
         </div>
         {activeTab === "sentences" ? (
           <>
-            <div className="flex items-center gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-1.5 pt-2">
+            <div className="flex items-center gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 py-2">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
               </p>
@@ -328,14 +339,14 @@ export function ReadingAnalysisPanel({
                 className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
                 style={{ background: "var(--reader-accent)" }}
                 disabled={analysisBusy}
-                onClick={() => void runParagraphAnalysis(analysisParagraph)}
+                onClick={() => void runParagraphAnalysis(analysisParagraph, true)}
               >
                 {analysisBusy ? (
                   <LoaderCircleIcon className="size-3 animate-spin" aria-hidden="true" />
                 ) : (
                   <SparklesIcon className="size-3" aria-hidden="true" />
                 )}
-                {analysisBusy ? "分析中…" : analysis ? "重新分析" : "AI 分析"}
+                {analysisBusy ? "分析中…" : analysis ? "重新生成" : "AI 分析"}
               </button>
             </div>
             {analysisError ? (
