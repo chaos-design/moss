@@ -264,8 +264,8 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
               wordCard.onImport(phrase, sentence, paragraphIndex)
             }}
           />
-          {/* 相关词组：正文区底部居中悬浮 icon，点击展开浮窗（非弹窗），点浮窗外收起。 */}
-          <div className="pointer-events-none sticky bottom-2 left-0 right-0 z-10 flex justify-center">
+          {/* 相关词组：正文区右下角悬浮 icon，与底部翻页编号水平错开不覆盖；点击展开浮窗，点浮窗外收起。 */}
+          <div className="pointer-events-none sticky bottom-4 left-0 right-0 z-10 flex justify-end pr-5">
             <div className="pointer-events-auto">
               <ReadingWordNotesPanel
                 progress={progress}

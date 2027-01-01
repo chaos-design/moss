@@ -309,7 +309,7 @@ export function ReadingAnalysisPanel({
         </div>
         {activeTab === "sentences" ? (
           <>
-            <div className="flex items-center gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 py-2">
+            <div className="flex items-center gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-0 pt-2">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
               </p>
