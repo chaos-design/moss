@@ -397,6 +397,8 @@ function LocalServiceStatus({
 }) {
   const unconfigured = probes.filter((probe) => probe.state === "unconfigured")
   const starting = probes.filter((probe) => probe.state === "starting")
+  // 任一服务在线即可用：无需再检测，按钮置灰禁用，避免重复点。
+  const allReady = probes.length > 0 && probes.every((probe) => probe.state === "ready")
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/35 px-3 py-2">
@@ -452,14 +454,15 @@ function LocalServiceStatus({
           size="sm"
           variant="ghost"
           className="ml-auto shrink-0"
-          disabled={checking}
+          disabled={checking || allReady}
+          title={allReady ? "本机服务已在线，无需重新检测" : undefined}
           onClick={onRefresh}
         >
           <RefreshCwIcon
             className={checking ? "animate-spin" : undefined}
             data-icon="inline-start"
           />
-          重新检测
+          {allReady ? "服务在线" : "重新检测"}
         </Button>
       </div>
       {/* 「已启动·缺密钥」是学习者最容易卡住的中间态：直接给出改哪个文件、改哪个变量。 */}

@@ -160,3 +160,40 @@ export async function deleteExpressionLibraryItem({
     throw error
   }
 }
+
+/** 批量删除：按 client_id 数组一次删除该用户名下多条导入表达。空数组安全返回。 */
+export async function deleteManyExpressionLibraryItems({
+  client,
+  clientIds,
+  userId,
+}: {
+  client: SupabaseClient
+  clientIds: string[]
+  userId: string
+}) {
+  if (clientIds.length === 0) {
+    return
+  }
+  const { error } = await client
+    .from("expression_library_items")
+    .delete()
+    .eq("user_id", userId)
+    .in("client_id", clientIds)
+  if (error) {
+    throw error
+  }
+}
+
+/** 清空用户名下全部导入表达（用于「清空导入」一键操作）。 */
+export async function clearAllExpressionLibraryItems({
+  client,
+  userId,
+}: {
+  client: SupabaseClient
+  userId: string
+}) {
+  const { error } = await client.from("expression_library_items").delete().eq("user_id", userId)
+  if (error) {
+    throw error
+  }
+}

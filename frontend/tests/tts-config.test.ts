@@ -7,6 +7,7 @@ import {
   getShadowingVoicePair,
   kokoroVoices,
   parseTtsConfig,
+  resolveAccentVoice,
   ttsVoiceOptions,
 } from "@/lib/tts-config"
 
@@ -159,5 +160,19 @@ describe("tts config", () => {
       JSON.stringify({ version: 2, engine: "cosyvoice", voice: "unknown" }),
     )
     expect(restored.voice).toBe("english_female")
+  })
+
+  it("resolves US and UK Kokoro voices for reader pronunciation", () => {
+    expect(resolveAccentVoice("us", defaultTtsConfig)).toBe("af_heart")
+    expect(resolveAccentVoice("uk", defaultTtsConfig)).toBe("bf_emma")
+    expect(
+      resolveAccentVoice("uk", { version: 2, engine: "kokoro", voice: "am_michael" }),
+    ).toBe("bm_george")
+    expect(resolveAccentVoice("us", { version: 2, engine: "kokoro", voice: "bf_emma" })).toBe(
+      "af_heart",
+    )
+    expect(
+      resolveAccentVoice("uk", { version: 2, engine: "audio8", voice: "multilingual" }),
+    ).toBeNull()
   })
 })

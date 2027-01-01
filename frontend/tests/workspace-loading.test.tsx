@@ -63,6 +63,7 @@ describe("workspace route loading state", () => {
       "/workspace/conversation",
       "/workspace/shadowing",
       "/workspace/map",
+      "/workspace/reading",
       "/workspace/scenes",
       "/workspace/expressions",
       "/workspace/review",

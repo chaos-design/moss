@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  BookMarkedIcon,
   BracesIcon,
   CheckIcon,
   CircleHelpIcon,
@@ -44,6 +45,7 @@ import {
   parseExpressionJsonImport,
 } from "@/lib/expression-import"
 import type { ExpressionLibraryItem } from "@/lib/expression-library-schema"
+import { expressionLibrarySeed } from "@/lib/expression-library-seed"
 
 type ImportMode = "json" | "file" | "ai"
 
@@ -199,6 +201,14 @@ export function ExpressionImportDialog({
     }
   }
 
+  function handleLoadSeed() {
+    setJsonContent(JSON.stringify(expressionLibrarySeed, null, 2))
+    setMode("json")
+    setGenerationSummary(
+      `已载入 ${expressionLibrarySeed.length} 条内置真实语料，确认后即可导入。`,
+    )
+  }
+
   async function handleGenerate() {
     // 与服务端用同一套归一化/去重：大小写、空白差异不算新条目，顿号也算分隔符，
     // 否则 11 行里含重复写法会被客户端误判为超限而无法生成。
@@ -321,7 +331,7 @@ export function ExpressionImportDialog({
                 {generationError ? <FieldError>{generationError}</FieldError> : null}
               </Field>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   disabled={generating || importing}
@@ -333,6 +343,15 @@ export function ExpressionImportDialog({
                     <SparklesIcon data-icon="inline-start" />
                   )}
                   {generating ? "正在生成" : "生成导入数据"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={importing}
+                  onClick={handleLoadSeed}
+                >
+                  <BookMarkedIcon data-icon="inline-start" />
+                  载入内置语料
                 </Button>
                 {generationSummary ? (
                   <span className="text-xs text-muted-foreground">{generationSummary}</span>

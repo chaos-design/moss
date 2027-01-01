@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -75,7 +76,9 @@ import {
   expressionSceneCategoryLabels,
 } from "@/lib/expression-library"
 import {
+  clearAllCloudExpressionItems,
   deleteCloudExpressionItem,
+  deleteManyCloudExpressionItems,
   mergeImportedExpressionItems,
   saveCloudExpressionItems,
   saveLocalExpressionItems,
@@ -135,6 +138,12 @@ export function ExpressionLibraryWorkspace() {
   const [editingItem, setEditingItem] = useState<ExpressionLibraryItem | null>(null)
   const [deletingItem, setDeletingItem] = useState<ExpressionLibraryItem | null>(null)
   const [deleting, setDeleting] = useState(false)
+  // 批量删除：进入批量模式后勾选 imported 条目，底部批量条执行。
+  const [batchMode, setBatchMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+  const [clearingImported, setClearingImported] = useState(false)
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
   const restoredFilters = useRef(false)
   const loadMoreRef = useRef<HTMLDivElement>(null)
 
@@ -422,6 +431,86 @@ export function ExpressionLibraryWorkspace() {
     }
   }
 
+  // —— 批量删除 / 清空导入 ——
+  const enterBatchMode = () => {
+    setBatchMode(true)
+    setSelectedIds([])
+  }
+  const exitBatchMode = () => {
+    setBatchMode(false)
+    setSelectedIds([])
+  }
+  const toggleSelected = (id: string) =>
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    )
+
+  async function handleBulkDelete() {
+    if (selectedIds.length === 0 || bulkDeleting) {
+      return
+    }
+    const target = importedItems.filter((item) => selectedIds.includes(item.id))
+    const clientIds = target.map((item) => item.clientId)
+    const nextImportedItems = importedItems.filter((item) => !selectedIds.includes(item.id))
+    setBulkDeleting(true)
+    try {
+      saveLocalExpressionItems(window.localStorage, storageScope, nextImportedItems)
+    } catch {
+      setBulkDeleting(false)
+      toast.error("本机存储空间不足，批量删除尚未保存。")
+      return
+    }
+    setImportedItems(nextImportedItems)
+    setSelectedIds([])
+    try {
+      const deleted = await deleteManyCloudExpressionItems(clientIds)
+      setCloudAvailable(deleted)
+      toast.success(
+        deleted
+          ? `已删除 ${target.length} 条表达`
+          : `已删除 ${target.length} 条导入表达${localOnlySuffix ?? "（仅本机）"}`,
+      )
+    } catch (error) {
+      setCloudAvailable(false)
+      toast.error(error instanceof Error ? error.message : "本机已删除，云端同步失败。")
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
+
+  async function handleClearImported() {
+    if (importedItems.length === 0 || clearingImported) {
+      setClearConfirmOpen(false)
+      return
+    }
+    setClearingImported(true)
+    try {
+      saveLocalExpressionItems(window.localStorage, storageScope, [])
+    } catch {
+      setClearingImported(false)
+      setClearConfirmOpen(false)
+      toast.error("本机存储空间不足，清空操作尚未保存。")
+      return
+    }
+    setImportedItems([])
+    setSelectedIds([])
+    try {
+      const cleared = await clearAllCloudExpressionItems()
+      setCloudAvailable(cleared)
+      toast.success(
+        cleared
+          ? "已清空全部导入表达"
+          : `已清空本机导入表达${localOnlySuffix ?? "（未同步云端）"}`,
+      )
+    } catch (error) {
+      setCloudAvailable(false)
+      toast.error(error instanceof Error ? error.message : "本机已清空，云端同步失败。")
+    } finally {
+      setClearingImported(false)
+      setClearConfirmOpen(false)
+    }
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <section className="grid grid-cols-3 border-y" aria-label="表达词库概览">
@@ -534,8 +623,72 @@ export function ExpressionLibraryWorkspace() {
             existingByPhrase={existingByPhrase}
             onImport={handleImport}
           />
+
+          {importedItems.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={clearingImported}
+              onClick={() => setClearConfirmOpen(true)}
+            >
+              <Trash2Icon data-icon="inline-start" />
+              清空导入
+            </Button>
+          ) : null}
+
+          <Button
+            type="button"
+            variant={batchMode ? "default" : "outline"}
+            size="sm"
+            aria-pressed={batchMode}
+            onClick={batchMode ? exitBatchMode : enterBatchMode}
+          >
+            {batchMode ? (
+              <XIcon data-icon="inline-start" />
+            ) : (
+              <FolderInputIcon data-icon="inline-start" />
+            )}
+            {batchMode ? "退出批量" : "批量管理"}
+          </Button>
         </div>
       </section>
+
+      {batchMode ? (
+        <section
+          className="sticky top-32 z-20 flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2 shadow-sm"
+          aria-label="批量删除"
+        >
+          <span className="text-sm text-muted-foreground">
+            已选 {selectedIds.length} 条（外部导入）
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={selectedIds.length === 0}
+              onClick={() => setSelectedIds(importedItems.map((item) => item.id))}
+            >
+              全选 {importedItems.length}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={selectedIds.length === 0 || bulkDeleting}
+              onClick={() => void handleBulkDelete()}
+            >
+              {bulkDeleting ? (
+                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <Trash2Icon data-icon="inline-start" />
+              )}
+              {bulkDeleting ? "正在删除" : `删除选中 ${selectedIds.length || ""}`.trim()}
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       <ExpressionStudyPanel
         study={expressionStudy}
@@ -561,6 +714,9 @@ export function ExpressionLibraryWorkspace() {
         onDelete={setDeletingItem}
         onEdit={setEditingItem}
         onStudy={handleStudy}
+        batchMode={batchMode}
+        selectedIds={selectedIds}
+        onToggleSelect={toggleSelected}
       />
 
       <div ref={loadMoreRef} className="grid min-h-8 place-items-center" aria-hidden="true">
@@ -611,6 +767,32 @@ export function ExpressionLibraryWorkspace() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={clearConfirmOpen} onOpenChange={setClearConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>清空全部导入表达？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将删除本机与云端的 {importedItems.length} 条外部导入表达；内置词库不受影响。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={clearingImported}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={clearingImported}
+              onClick={() => void handleClearImported()}
+            >
+              {clearingImported ? (
+                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <Trash2Icon data-icon="inline-start" />
+              )}
+              {clearingImported ? "正在清空" : "确认清空"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
@@ -626,6 +808,9 @@ const ExpressionRows = memo(function ExpressionRows({
   onDelete,
   onEdit,
   onStudy,
+  batchMode,
+  selectedIds,
+  onToggleSelect,
 }: {
   items: readonly ExpressionLibraryItem[]
   studiedIds: ReadonlySet<string>
@@ -637,6 +822,9 @@ const ExpressionRows = memo(function ExpressionRows({
   onDelete: (item: ExpressionLibraryItem) => void
   onEdit: (item: ExpressionLibraryItem) => void
   onStudy: (item: ExpressionLibraryItem) => void
+  batchMode: boolean
+  selectedIds: string[]
+  onToggleSelect: (id: string) => void
 }) {
   // 译文默认收起：先让学习者自己读懂例句，再按需展开对应中文。
   const [revealedIds, setRevealedIds] = useState<string[]>([])
@@ -673,6 +861,14 @@ const ExpressionRows = memo(function ExpressionRows({
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {batchMode && item.source === "imported" ? (
+                    <Checkbox
+                      aria-label={`选择 ${item.phrase}`}
+                      checked={selectedIds.includes(item.id)}
+                      onCheckedChange={() => onToggleSelect(item.id)}
+                      className="mt-0.5"
+                    />
+                  ) : null}
                   <span className="font-mono text-[10px] text-muted-foreground">
                     {String(index + 1).padStart(3, "0")}
                   </span>

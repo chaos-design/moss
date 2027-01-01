@@ -29,6 +29,7 @@ export type SharedRateLimitOptions = {
     | "conversation-generate"
     | "conversation-sync"
     | "expression-library"
+    | "reading"
     | "memory-document"
     | "translation"
 }

@@ -1530,6 +1530,85 @@ function createConversationScene(scene: AvailableSceneItem): ConversationScene {
   }
 }
 
+/**
+ * 自定义对话模式：不以预置场景为前提，由话题 + 可选表达目标驱动。
+ * 阅读工作区「带入会话」与面板「快速导入/加入复习」都经此进入：
+ * 开场白由调用方给出（缺省为通用寒暄），练习目标聚焦在传入的表达上。
+ */
+export function createCustomConversationScene(
+  topic: string,
+  options?: {
+    phrase?: string
+    meaning?: string
+    opening?: { content: string; translation: string }
+  },
+): ConversationScene {
+  const trimmedTopic = topic.trim() || "自由话题"
+  const phrase = options?.phrase?.trim() || "I'd like to..."
+  const meaning = options?.meaning?.trim() || "用于清楚说明自己的需求。"
+  const base: AvailableSceneItem = {
+    id: "custom",
+    title: trimmedTopic,
+    englishTitle: trimmedTopic,
+    description: `围绕「${trimmedTopic}」的自定义对话。`,
+    category: "social",
+    tags: [trimmedTopic],
+    level: "B1",
+    progress: 0,
+    duration: 10,
+    status: "active",
+    vocabulary: [],
+  }
+  return {
+    ...base,
+    partnerName: "Sam",
+    partnerRole: "自定义对话伙伴",
+    objective: `围绕「${trimmedTopic}」自由对话${options?.phrase ? `，自然用上「${phrase}」` : ""}。`,
+    focusPhrases: [
+      ["练习表达", phrase, meaning],
+      ["延续话题", "What else could we talk about?", "用于话题告一段落时主动延续对话。"],
+      ["礼貌结束", "It was great talking with you.", "用于自然结束本次对话。"],
+    ],
+    expressionNotes: options?.phrase
+      ? [
+          {
+            phrase,
+            meaning,
+            why: `围绕「${trimmedTopic}」对话时，用它把需求或看法说得自然。`,
+            origin: "由阅读语篇带入的练习目标。",
+            example: `Can I use "${phrase}" while talking about ${trimmedTopic}?`,
+            exampleTranslation: `我们在聊「${trimmedTopic}」时能用这个表达吗？`,
+            usage: `用于「${trimmedTopic}」场景中的自然表达。`,
+            context: "通用",
+            examples: [
+              {
+                text: `Can I use "${phrase}" while talking about ${trimmedTopic}?`,
+                translation: `我们在聊「${trimmedTopic}」时能用这个表达吗？`,
+              },
+            ],
+          },
+        ]
+      : undefined,
+    opening: options?.opening ?? {
+      content: `Let's talk about ${trimmedTopic}. What's on your mind?`,
+      translation: `我们来聊聊「${trimmedTopic}」。你在想什么？`,
+    },
+    recallItems: options?.phrase
+      ? [
+          {
+            phrase,
+            source: `来自阅读语篇，作为本次「${trimmedTopic}」对话的练习目标。`,
+          },
+        ]
+      : [
+          {
+            phrase: "I'd like to...",
+            source: "用于自定义对话开头，清楚说明自己的需求。",
+          },
+        ],
+  }
+}
+
 export function getConversationScene(sceneId?: string): ConversationScene {
   const selectedScene = sceneItems.find(
     (scene): scene is AvailableSceneItem => scene.id === sceneId && scene.status !== "locked",

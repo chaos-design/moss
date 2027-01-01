@@ -3,7 +3,9 @@ import { NextResponse } from "next/server"
 import { parseImportedExpressionItem } from "@/lib/expression-library-validation"
 import { isDemoMode } from "@/lib/runtime-mode"
 import {
+  clearAllExpressionLibraryItems,
   deleteExpressionLibraryItem,
+  deleteManyExpressionLibraryItems,
   expressionLibraryPageSize,
   listExpressionLibraryItems,
   updateExpressionLibraryItem,
@@ -278,7 +280,53 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const clientId = new URL(request.url).searchParams.get("clientId")?.trim()
+  const params = new URL(request.url).searchParams
+  const clearAll = params.get("clear") === "true"
+  const clientId = params.get("clientId")?.trim()
+  // 批量：clientIds 逗号分隔；单个删除走 clientId；清空走 clear。
+  const clientIds = (params.get("clientIds") ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+
+  if (clearAll) {
+    if (isDemoMode()) {
+      return NextResponse.json({ data: { deleted: false } }, { status: 202 })
+    }
+    const auth = await authenticate()
+    if (!auth.authenticated) {
+      return auth.response
+    }
+    try {
+      await clearAllExpressionLibraryItems({ ...auth })
+      return NextResponse.json({ data: { deleted: true, cleared: true } })
+    } catch (error) {
+      return databaseFailure(error, "delete")
+    }
+  }
+
+  if (clientIds.length > 0) {
+    if (clientIds.length > maximumImportBatchSize) {
+      return errorResponse("request_too_large", "单次删除数量超过上限。", 413)
+    }
+    if (clientIds.some((value) => value.length > 160)) {
+      return errorResponse("invalid_request", "表达标识格式不正确。", 400)
+    }
+    if (isDemoMode()) {
+      return NextResponse.json({ data: { deleted: false } }, { status: 202 })
+    }
+    const auth = await authenticate()
+    if (!auth.authenticated) {
+      return auth.response
+    }
+    try {
+      await deleteManyExpressionLibraryItems({ ...auth, clientIds })
+      return NextResponse.json({ data: { deleted: true, count: clientIds.length } })
+    } catch (error) {
+      return databaseFailure(error, "delete")
+    }
+  }
+
   if (!clientId || clientId.length > 160) {
     return errorResponse("invalid_request", "表达标识格式不正确。", 400)
   }
