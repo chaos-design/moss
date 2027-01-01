@@ -20,6 +20,7 @@ import { getPageSize } from "@/lib/reading-page"
 import { buildReadingSelection } from "@/lib/reading-selection"
 import type { ReadingArticle, ReadingPanelTab, ReadingSentence } from "@/lib/reading-types"
 import { resolveAccentVoice } from "@/lib/tts-config"
+import { cn } from "@/lib/utils"
 
 const panelTabs: Array<{ value: ReadingPanelTab; label: string }> = [
   { value: "words", label: "单词" },
@@ -264,8 +265,14 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
               wordCard.onImport(phrase, sentence, paragraphIndex)
             }}
           />
-          {/* 相关词组：正文区右下角悬浮 icon，与底部翻页编号水平错开不覆盖；点击展开浮窗，点浮窗外收起。 */}
-          <div className="pointer-events-none sticky bottom-4 left-0 right-0 z-10 flex justify-end pr-5">
+          {/* 相关词组：正文区底部居中悬浮 icon，点击展开浮窗，点浮窗外收起。
+              单页/双栏模式底部有居中的翻页器（‹ 1/2 ›），按钮上移避开；滚动模式无翻页器，贴底。 */}
+          <div
+            className={cn(
+              "pointer-events-none sticky left-0 right-0 z-10 flex justify-center",
+              progress.view === "scroll" ? "bottom-4" : "bottom-10",
+            )}
+          >
             <div className="pointer-events-auto">
               <ReadingWordNotesPanel
                 progress={progress}
