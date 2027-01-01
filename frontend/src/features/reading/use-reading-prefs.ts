@@ -21,6 +21,8 @@ export type ReadingPrefs = {
   phraseHighlight: boolean
   /** 显示译文：正文段落是否展示中文。默认开启。 */
   showTranslation: boolean
+  /** 内容区顶部留白（px）：AI 分析/推荐掌握区与吸顶控制栏之间的间距。 */
+  topPadding: number
   panelTab: ReadingPanelTab
   pairedLayout: "balanced" | "compact"
 }
@@ -36,6 +38,7 @@ export const defaultReadingPrefs: ReadingPrefs = {
   annotation: "underline",
   phraseHighlight: true,
   showTranslation: true,
+  topPadding: 0,
   panelTab: "words",
   pairedLayout: "balanced",
 }
@@ -73,6 +76,10 @@ export function parseReadingPrefs(raw: unknown): ReadingPrefs {
         : defaultReadingPrefs.annotation,
     phraseHighlight: typeof value.phraseHighlight === "boolean" ? value.phraseHighlight : true,
     showTranslation: typeof value.showTranslation === "boolean" ? value.showTranslation : true,
+    topPadding:
+      typeof value.topPadding === "number" && value.topPadding >= 0 && value.topPadding <= 16
+        ? Math.round(value.topPadding)
+        : defaultReadingPrefs.topPadding,
     panelTab:
       value.panelTab === "words" || value.panelTab === "sentences" || value.panelTab === "stats"
         ? value.panelTab

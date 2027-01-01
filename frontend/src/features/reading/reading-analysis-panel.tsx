@@ -72,6 +72,7 @@ export function ReadingAnalysisPanel({
   analysisTrigger = 0,
   onSpeakWord,
   speaking = null,
+  topPadding = 0,
 }: {
   article: ReadingArticle
   progress: ReadingProgress
@@ -93,6 +94,8 @@ export function ReadingAnalysisPanel({
   onSpeakWord?: (phrase: string, accent: EnglishAccent) => void
   /** 正在朗读的词+口音；状态只跟随该词，其他词条不变。 */
   speaking?: SpeakingState
+  /** 内容区顶部留白（px）：吸顶控制栏与下方内容之间的间距。 */
+  topPadding?: number
 }) {
   const router = useRouter()
   const { recordExpressionStudy } = useLearningMemory()
@@ -504,7 +507,11 @@ export function ReadingAnalysisPanel({
           </div>
         </TabsContent>
 
-        <TabsContent value="sentences" className="flex flex-col gap-2 px-3.5 pb-3.5">
+        <TabsContent
+          value="sentences"
+          className="flex flex-col gap-2 px-3.5 pb-3.5"
+          style={{ paddingTop: topPadding }}
+        >
           {analysis ? (
             <div className="flex flex-col gap-2 text-xs leading-5">
               {analysis.recommendations.length > 0 ? (

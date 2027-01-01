@@ -445,6 +445,12 @@ function ReaderStylePopover({
             onPrefsChange({ lineHeight: Math.min(3, +(prefs.lineHeight + 0.1).toFixed(1)) })
           }
         />
+        <StepRow
+          label="顶部留白"
+          value={`${prefs.topPadding}px`}
+          onMinus={() => onPrefsChange({ topPadding: Math.max(0, prefs.topPadding - 4) })}
+          onPlus={() => onPrefsChange({ topPadding: Math.min(16, prefs.topPadding + 4) })}
+        />
         <div className="flex items-center justify-between py-1.5 text-[11px]">
           <span>粗体</span>
           <Switch

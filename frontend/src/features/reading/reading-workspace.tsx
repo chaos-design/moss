@@ -265,12 +265,12 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
               wordCard.onImport(phrase, sentence, paragraphIndex)
             }}
           />
-          {/* 相关词组：正文区底部居中悬浮 icon，点击展开浮窗，点浮窗外收起。
-              单页/双栏模式底部有居中的翻页器（‹ 1/2 ›），按钮上移避开；滚动模式无翻页器，贴底。 */}
+          {/* 相关词组：正文区视口沉底悬浮（与内容长短无关），点击展开浮窗，点浮窗外收起。
+              仅单页模式底部有居中翻页器（‹ 1/2 ›），按钮上移避开；滚动/双栏贴底。 */}
           <div
             className={cn(
               "pointer-events-none sticky left-0 right-0 z-10 flex justify-center",
-              progress.view === "scroll" ? "bottom-4" : "bottom-10",
+              progress.view === "single" ? "bottom-10" : "bottom-4",
             )}
           >
             <div className="pointer-events-auto">
@@ -300,6 +300,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
           analysisTrigger={analysisTrigger}
           onSpeakWord={speakWord}
           speaking={speaking}
+          topPadding={prefs.topPadding}
         />
       </div>
     </div>
