@@ -284,9 +284,9 @@ export function ReadingAnalysisPanel({
   }
 
   return (
-    <aside className="reader-scrollbar flex max-h-[45svh] min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-[var(--reader-border)] bg-[var(--reader-surface)] lg:max-h-none lg:w-[288px]">
-      {/* 统一吸顶头：tab 栏 + 整段 AI 分析控制栏一体，滚动时整体固定，下方内容无法盖住 tab。 */}
-      <div className="sticky top-0 z-20 flex flex-col bg-[var(--reader-surface)]">
+    <aside className="flex max-h-[45svh] min-h-0 w-full shrink-0 flex-col border-l border-[var(--reader-border)] bg-[var(--reader-surface)] lg:max-h-none lg:w-[288px]">
+      {/* 表头（tab 栏 + 整段 AI 分析控制栏）固定不滚，滚动发生在下方内容区。 */}
+      <div className="flex shrink-0 flex-col bg-[var(--reader-surface)]">
         <div
           role="tablist"
           aria-label="解析分区"
@@ -312,7 +312,7 @@ export function ReadingAnalysisPanel({
         </div>
         {activeTab === "sentences" ? (
           <>
-            <div className="flex items-center gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 pb-0 pt-2">
+            <div className="flex items-center gap-1.5 border-b border-[var(--reader-border)] bg-[var(--reader-surface)] px-3.5 py-2">
               <p className="shrink-0 text-xs font-semibold text-[var(--reader-text)]">
                 整段 AI 分析
               </p>
@@ -364,7 +364,7 @@ export function ReadingAnalysisPanel({
       <Tabs
         value={activeTab}
         onValueChange={(value) => onTabChange(value as ReadingPanelTab)}
-        className="flex min-h-full gap-0"
+        className="reader-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto"
       >
         <TabsContent value="words" className="flex flex-col gap-4 p-3.5">
           <div className="flex items-center justify-between text-[11px] text-[var(--reader-muted)]">
@@ -509,8 +509,8 @@ export function ReadingAnalysisPanel({
 
         <TabsContent
           value="sentences"
-          className="flex flex-col gap-2 px-3.5 pb-3.5"
-          style={{ paddingTop: topPadding }}
+          className="flex flex-col gap-2 p-3.5"
+          style={topPadding ? { paddingTop: `${14 + topPadding}px` } : undefined}
         >
           {analysis ? (
             <div className="flex flex-col gap-2 text-xs leading-5">

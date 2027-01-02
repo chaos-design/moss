@@ -266,11 +266,11 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
             }}
           />
           {/* 相关词组：正文区视口沉底悬浮（与内容长短无关），点击展开浮窗，点浮窗外收起。
-              仅单页模式底部有居中翻页器（‹ 1/2 ›），按钮上移避开；滚动/双栏贴底。 */}
+              单页/双栏底部有吸底翻页器（‹ 1/2 ›），按钮上移到翻页器之上不覆盖；滚动模式贴底。 */}
           <div
             className={cn(
               "pointer-events-none sticky left-0 right-0 z-10 flex justify-center",
-              progress.view === "single" ? "bottom-10" : "bottom-4",
+              progress.view === "scroll" ? "bottom-4" : "bottom-14",
             )}
           >
             <div className="pointer-events-auto">
