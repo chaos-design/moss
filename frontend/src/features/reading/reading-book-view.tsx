@@ -273,7 +273,7 @@ export function ReadingBookView({
             </fieldset>
           </div>
         </div>
-        <div className="sticky bottom-0 z-10 flex items-center justify-center gap-3 bg-[var(--reader-bg)] pb-3 pt-2 text-[var(--reader-muted)]">
+        <div className="sticky bottom-0 z-10 flex items-center justify-center gap-3 bg-[var(--reader-bg)] pb-2 pt-2 text-[var(--reader-muted)]">
           <button
             type="button"
             aria-label="上一页"
@@ -583,9 +583,9 @@ function PhraseToken({
       data-reader-word-key={phraseKey}
       data-reader-word-text={text}
       className={cn(
-        "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded border border-transparent px-0.5 py-[3px] transition-colors hover:bg-[var(--reader-highlight-strong)]",
+        "group relative inline max-w-full cursor-pointer whitespace-normal break-words rounded border border-transparent px-0.5 py-[2px] transition-colors hover:bg-[var(--reader-highlight-strong)]",
         phraseHighlight &&
-          "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-4",
+          "bg-[var(--reader-highlight)] text-[var(--reader-text)] decoration-[var(--reader-wavy)] underline decoration-dotted decoration-1 underline-offset-3",
       )}
       style={
         isSelected

@@ -235,42 +235,45 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
       ) : null}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <main className="reader-scrollbar relative min-h-[52svh] min-w-0 flex-1 overflow-y-auto lg:min-h-0">
-          <ReadingBookView
-            article={article}
-            progress={progress}
-            onSelectWord={selectWord}
-            selectedWord={selectedWord}
-            fontSize={prefs.fontSize}
-            lineHeight={prefs.lineHeight}
-            fontFamily={prefs.fontFamily}
-            bold={prefs.bold}
-            annotation={prefs.annotation}
-            phraseHighlight={prefs.phraseHighlight}
-            showTranslation={prefs.showTranslation}
-            pairedLayout={prefs.pairedLayout}
-            pageWidth={prefs.pageWidth}
-            onPageChange={(delta) => {
-              const total = article.paragraphs.length
-              if (total <= 0 || !progress) return
-              const step = getPageSize(progress.view, total)
-              const next = Math.min(
-                Math.max(0, progress.paragraphIndex + delta * step),
-                total - 1,
-              )
-              goto(next, 0)
-            }}
-            wordCard={wordCard}
-            onImportPhrase={(phrase, sentence, paragraphIndex) => {
-              wordCard.onImport(phrase, sentence, paragraphIndex)
-            }}
-          />
-          {/* 相关词组：正文区视口沉底悬浮（与内容长短无关），点击展开浮窗，点浮窗外收起。
-              单页/双栏底部有吸底翻页器（‹ 1/2 ›），按钮上移到翻页器之上不覆盖；滚动模式贴底。 */}
+        <div className="relative min-h-[52svh] min-w-0 flex-1 lg:min-h-0">
+          <main className="reader-scrollbar h-full overflow-y-auto">
+            <ReadingBookView
+              article={article}
+              progress={progress}
+              onSelectWord={selectWord}
+              selectedWord={selectedWord}
+              fontSize={prefs.fontSize}
+              lineHeight={prefs.lineHeight}
+              fontFamily={prefs.fontFamily}
+              bold={prefs.bold}
+              annotation={prefs.annotation}
+              phraseHighlight={prefs.phraseHighlight}
+              showTranslation={prefs.showTranslation}
+              pairedLayout={prefs.pairedLayout}
+              pageWidth={prefs.pageWidth}
+              onPageChange={(delta) => {
+                const total = article.paragraphs.length
+                if (total <= 0 || !progress) return
+                const step = getPageSize(progress.view, total)
+                const next = Math.min(
+                  Math.max(0, progress.paragraphIndex + delta * step),
+                  total - 1,
+                )
+                goto(next, 0)
+              }}
+              wordCard={wordCard}
+              onImportPhrase={(phrase, sentence, paragraphIndex) => {
+                wordCard.onImport(phrase, sentence, paragraphIndex)
+              }}
+            />
+          </main>
+          {/* 相关词组：固定在 main 底部居中的吸底覆盖层（absolute 定位到不滚动的外层），
+              不受滚动与内容长短影响；仅单页/双栏上移错开吸底翻页器（‹ 1/2 ›），滚动模式贴底。
+              点击展开浮窗，点浮窗外收起。 */}
           <div
             className={cn(
-              "pointer-events-none sticky left-0 right-0 z-10 flex justify-center",
-              progress.view === "scroll" ? "bottom-4" : "bottom-14",
+              "pointer-events-none absolute left-0 right-0 z-10 flex justify-center",
+              progress.view === "scroll" ? "bottom-4" : "bottom-16",
             )}
           >
             <div className="pointer-events-auto">
@@ -282,7 +285,7 @@ export function ReadingWorkspace({ articleKey }: { articleKey: string }) {
               />
             </div>
           </div>
-        </main>
+        </div>
 
         <ReadingAnalysisPanel
           article={article}
